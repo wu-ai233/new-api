@@ -22,6 +22,7 @@ import { getStatus } from '@/lib/api'
 import { DEFAULT_SYSTEM_NAME, DEFAULT_LOGO } from '@/lib/constants'
 import {
   useSystemConfigStore,
+  type BillingCurrency,
   type CurrencyConfig,
   type CurrencyDisplayType,
   type SystemConfig,
@@ -74,6 +75,9 @@ export function mapStatusDataToConfig(
       (data.display_in_currency as boolean | undefined) ??
       DEFAULT_CURRENCY_CONFIG.displayInCurrency,
     quotaDisplayType,
+    billingCurrency:
+      (data.billing_currency as BillingCurrency | undefined) ??
+      DEFAULT_CURRENCY_CONFIG.billingCurrency,
     quotaPerUnit: toNumber(
       data.quota_per_unit,
       DEFAULT_CURRENCY_CONFIG.quotaPerUnit

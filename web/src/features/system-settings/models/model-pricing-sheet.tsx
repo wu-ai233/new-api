@@ -216,7 +216,9 @@ export const ModelPricingEditorPanel = forwardRef<
     [currencyConfig]
   )
   const currency =
-    preference === 'site' && isValidPricingCurrency(siteCurrency)
+    siteCurrency !== null &&
+    isValidPricingCurrency(siteCurrency) &&
+    (currencyConfig.billingCurrency === 'CNY' || preference === 'site')
       ? siteCurrency
       : USD_PRICING_CURRENCY
   const [pricingMode, setPricingMode] = useState<PricingMode>('tiered_expr')
@@ -944,7 +946,10 @@ export const ModelPricingEditorPanel = forwardRef<
                   />
                 )}
 
-                <PricingCurrencySelector siteCurrency={siteCurrency} />
+                <PricingCurrencySelector
+                  siteCurrency={siteCurrency}
+                  lockedToSiteCurrency={currencyConfig.billingCurrency === 'CNY'}
+                />
 
                 <TaskPluginPricingEditor
                   key={`${editorReloadToken}:${watchedValues.name}`}

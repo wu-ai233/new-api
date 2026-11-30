@@ -31,6 +31,8 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { toIntlLocale } from '@/i18n/languages'
+import { formatNumber } from '@/lib/format'
 import {
   Select,
   SelectContent,
@@ -40,7 +42,10 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { DEFAULT_CURRENCY_CONFIG } from '@/stores/system-config-store'
+import {
+  DEFAULT_CURRENCY_CONFIG,
+  useSystemConfigStore,
+} from '@/stores/system-config-store'
 
 import { FormDirtyIndicator } from '../components/form-dirty-indicator'
 import { FormNavigationGuard } from '../components/form-navigation-guard'
@@ -58,7 +63,10 @@ import { safeNumberFieldProps } from '../utils/numeric-field'
 const createPricingSchema = (t: (key: string) => string) =>
   z
     .object({
-      QuotaPerUnit: z.coerce.number().min(0, t('Value must be at least 0')),
+      QuotaPerUnit: z.coerce
+        .number()
+        .int(t('Quota per unit must be a whole number'))
+        .positive(t('Quota per unit must be greater than 0')),
       USDExchangeRate: z.coerce
         .number()
         .min(0.0001, t('Exchange rate must be greater than 0')),
@@ -102,7 +110,8 @@ type PricingSectionProps = {
 }
 
 export function PricingSection({ defaultValues }: PricingSectionProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const intlLocale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const updateOption = useUpdateOption()
 
   const pricingSchema = createPricingSchema(t)
@@ -137,12 +146,31 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
     })
 
   const displayType = form.watch('general_setting.quota_display_type') ?? 'USD'
+  const quotaPerUnitValue = Number(form.watch('QuotaPerUnit')) || 0
   const displayInCurrencyEnabled = form.watch('DisplayInCurrencyEnabled')
-  const showTokensOnlyOption = displayType === 'TOKENS'
+  const billingCurrency = useSystemConfigStore(
+    (state) => state.config.currency.billingCurrency
+  )
+  // A CNY-billing site prices directly in CNY: no exchange rate, no custom
+  // currency, and no USD display option.
+  const isCNYBilling = billingCurrency === 'CNY'
+  // A CNY-billing site has no USD base price, so quota per unit carries the
+  // whole yuan-to-quota conversion and must stay visible and editable.
   const showQuotaPerUnit =
+    isCNYBilling ||
     displayType === 'TOKENS' ||
     defaultValues.QuotaPerUnit !== DEFAULT_CURRENCY_CONFIG.quotaPerUnit
   const showDisplayInCurrencyOption = displayInCurrencyEnabled === false
+  const showExchangeRate = displayType !== 'TOKENS' && !isCNYBilling
+  const displayOptions = isCNYBilling
+    ? (['CNY', 'TOKENS'] as const)
+    : (['USD', 'CNY', 'CUSTOM', 'TOKENS'] as const)
+  const displayOptionLabels: Record<string, string> = {
+    USD: t('USD'),
+    CNY: t('CNY'),
+    CUSTOM: t('Custom Currency'),
+    TOKENS: t('Tokens Only'),
+  }
 
   return (
     <>
@@ -164,21 +192,52 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
                 name='QuotaPerUnit'
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t('Quota Per Unit')}</FormLabel>
+                    <FormLabel>
+                      {isCNYBilling
+                        ? t('Quota per 1 CNY')
+                        : t('Quota Per Unit')}
+                    </FormLabel>
                     <FormControl>
-                      <Input
-                        type='number'
-                        step='0.01'
-                        value={field.value as number}
-                        disabled
-                        name={field.name}
-                        onBlur={field.onBlur}
-                        ref={field.ref}
-                      />
+                      {isCNYBilling ? (
+                        <Input
+                          type='number'
+                          step='1'
+                          min='1'
+                          {...safeNumberFieldProps(field)}
+                        />
+                      ) : (
+                        <Input
+                          type='number'
+                          step='0.01'
+                          value={field.value as number}
+                          disabled
+                          name={field.name}
+                          onBlur={field.onBlur}
+                          ref={field.ref}
+                        />
+                      )}
                     </FormControl>
                     <FormDescription>
-                      {t('Number of tokens per unit quota')}
+                      {isCNYBilling
+                        ? t(
+                            'One yuan gives this many quota units. Every price above is entered in CNY and divided by this value.'
+                          )
+                        : t('Number of tokens per unit quota')}
                     </FormDescription>
+                    {isCNYBilling && (
+                      <p className='text-muted-foreground text-xs'>
+                        {t(
+                          '1 CNY = {{quota}} quota, so a 10 CNY top-up credits {{credited}} quota',
+                          {
+                            quota: formatNumber(quotaPerUnitValue, intlLocale),
+                            credited: formatNumber(
+                              quotaPerUnitValue * 10,
+                              intlLocale
+                            ),
+                          }
+                        )}
+                      </p>
+                    )}
                     <FormMessage />
                   </FormItem>
                 )}
@@ -192,12 +251,10 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
                 <FormItem>
                   <FormLabel>{t('Display Mode')}</FormLabel>
                   <Select
-                    items={[
-                      { value: 'USD', label: t('USD') },
-                      { value: 'CNY', label: t('CNY') },
-                      { value: 'CUSTOM', label: t('Custom Currency') },
-                      { value: 'TOKENS', label: t('Tokens Only') },
-                    ]}
+                    items={displayOptions.map((value) => ({
+                      value,
+                      label: displayOptionLabels[value],
+                    }))}
                     value={field.value}
                     onValueChange={field.onChange}
                   >
@@ -208,16 +265,11 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
                     </FormControl>
                     <SelectContent alignItemWithTrigger={false}>
                       <SelectGroup>
-                        <SelectItem value='USD'>{t('USD')}</SelectItem>
-                        <SelectItem value='CNY'>{t('CNY')}</SelectItem>
-                        <SelectItem value='CUSTOM'>
-                          {t('Custom Currency')}
-                        </SelectItem>
-                        {showTokensOnlyOption && (
-                          <SelectItem value='TOKENS'>
-                            {t('Tokens Only')}
+                        {displayOptions.map((value) => (
+                          <SelectItem key={value} value={value}>
+                            {displayOptionLabels[value]}
                           </SelectItem>
-                        )}
+                        ))}
                       </SelectGroup>
                     </SelectContent>
                   </Select>
@@ -229,7 +281,7 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
               )}
             />
 
-            {displayType !== 'TOKENS' && (
+            {showExchangeRate && (
               <FormField
                 control={form.control}
                 name='USDExchangeRate'
@@ -238,9 +290,7 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
                     <FormLabel>
                       {displayType === 'CNY'
                         ? t('CNY per USD')
-                        : displayType === 'USD'
-                          ? t('USD Exchange Rate')
-                          : t('USD Exchange Rate')}
+                        : t('USD Exchange Rate')}
                     </FormLabel>
                     <FormControl>
                       <Input

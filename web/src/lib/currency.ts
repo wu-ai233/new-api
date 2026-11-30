@@ -162,17 +162,29 @@ export function parseCurrencyDisplayType(
 function getConfig(): CurrencyConfig {
   const { config } = useSystemConfigStore.getState()
   const currency = config?.currency ?? DEFAULT_CURRENCY_CONFIG
+  // A CNY-billing site never converts at request time: one billing-currency
+  // unit is worth exactly quotaPerUnit quota units.
+  const isCNYBilling = currency?.billingCurrency === 'CNY'
+  const storedDisplayType =
+    currency?.quotaDisplayType ?? DEFAULT_CURRENCY_CONFIG.quotaDisplayType
+  const storedExchangeRate =
+    currency?.usdExchangeRate && currency.usdExchangeRate > 0
+      ? currency.usdExchangeRate
+      : DEFAULT_CURRENCY_CONFIG.usdExchangeRate
   return {
     ...DEFAULT_CURRENCY_CONFIG,
     ...currency,
+    // Keep the display unit tied to the billing currency, mirroring the
+    // server-side rule: a CNY site shows CNY unless the admin chose tokens.
+    quotaDisplayType:
+      isCNYBilling && storedDisplayType !== 'TOKENS'
+        ? 'CNY'
+        : storedDisplayType,
     quotaPerUnit:
       currency?.quotaPerUnit && currency.quotaPerUnit > 0
         ? currency.quotaPerUnit
         : DEFAULT_CURRENCY_CONFIG.quotaPerUnit,
-    usdExchangeRate:
-      currency?.usdExchangeRate && currency.usdExchangeRate > 0
-        ? currency.usdExchangeRate
-        : DEFAULT_CURRENCY_CONFIG.usdExchangeRate,
+    usdExchangeRate: isCNYBilling ? 1 : storedExchangeRate,
     customCurrencyExchangeRate:
       currency?.customCurrencyExchangeRate &&
       currency.customCurrencyExchangeRate > 0
@@ -184,6 +196,18 @@ function getConfig(): CurrencyConfig {
   }
 }
 
+function getBillingCurrencyMeta(currencyCode: 'USD' | 'CNY'): DisplayMeta {
+  if (currencyCode === 'CNY') {
+    return {
+      kind: 'currency',
+      symbol: '¥',
+      currencyCode: 'CNY',
+      exchangeRate: 1,
+    }
+  }
+  return { kind: 'currency', symbol: '$', currencyCode: 'USD', exchangeRate: 1 }
+}
+
 function getDisplayMeta(config: CurrencyConfig): DisplayMeta {
   switch (config.quotaDisplayType) {
     case 'CNY':
@@ -191,7 +215,9 @@ function getDisplayMeta(config: CurrencyConfig): DisplayMeta {
         kind: 'currency',
         symbol: '¥',
         currencyCode: 'CNY',
-        exchangeRate: config.usdExchangeRate,
+        // A CNY-billing site prices directly in CNY and never converts.
+        exchangeRate:
+          config.billingCurrency === 'CNY' ? 1 : config.usdExchangeRate,
       }
     case 'CUSTOM':
       return {
@@ -206,24 +232,14 @@ function getDisplayMeta(config: CurrencyConfig): DisplayMeta {
       }
     case 'USD':
     default:
-      return {
-        kind: 'currency',
-        symbol: '$',
-        currencyCode: 'USD',
-        exchangeRate: 1,
-      }
+      return getBillingCurrencyMeta('USD')
   }
 }
 
 function getBillingDisplayMeta(config: CurrencyConfig): DisplayMeta {
   const meta = getDisplayMeta(config)
   if (meta.kind === 'tokens') {
-    return {
-      kind: 'currency',
-      symbol: '$',
-      currencyCode: 'USD',
-      exchangeRate: 1,
-    }
+    return getBillingCurrencyMeta(config.billingCurrency)
   }
   return meta
 }
@@ -559,6 +575,19 @@ export function getCurrencyLabel(): string {
     default:
       return 'USD'
   }
+}
+
+/**
+ * Symbol of the site billing currency, for amounts that are real money owed or
+ * paid (top-ups, payment dialogs) rather than quota displays.
+ *
+ * Unlike {@link getCurrencyDisplay}, this never returns an empty symbol: a
+ * tokens-only quota display still has a billing currency and a real amount to
+ * pay.
+ */
+export function getBillingCurrencySymbol(): string {
+  const meta = getBillingDisplayMeta(getConfig())
+  return meta.kind === 'tokens' ? '' : meta.symbol
 }
 
 /**

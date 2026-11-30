@@ -23,12 +23,17 @@ import { DEFAULT_SYSTEM_NAME, DEFAULT_LOGO } from '@/lib/constants'
 
 export type CurrencyDisplayType = 'USD' | 'CNY' | 'TOKENS' | 'CUSTOM'
 
+/** Deployment-level billing currency of the site. */
+export type BillingCurrency = 'USD' | 'CNY'
+
 export interface CurrencyConfig {
   /** Whether to render quota values as currency instead of raw units */
   displayInCurrency: boolean
   /** Currency presentation strategy configured by the admin */
   quotaDisplayType: CurrencyDisplayType
-  /** Number of quota units that equal one USD */
+  /** Site billing currency; CNY sites price everything directly in CNY */
+  billingCurrency: BillingCurrency
+  /** Number of quota units that equal one unit of the billing currency */
   quotaPerUnit: number
   /** Exchange rate from USD to the configured local currency */
   usdExchangeRate: number
@@ -50,6 +55,7 @@ export interface SystemConfig {
 export const DEFAULT_CURRENCY_CONFIG: CurrencyConfig = {
   displayInCurrency: true,
   quotaDisplayType: 'USD',
+  billingCurrency: 'USD',
   quotaPerUnit: 500000,
   usdExchangeRate: 1,
   customCurrencySymbol: '¤',

@@ -36,6 +36,8 @@ import { isValidPricingCurrency, type PricingCurrency } from './currency'
 
 export function PricingCurrencySelector(props: {
   siteCurrency: PricingCurrency | null
+  /** When true the site prices directly in CNY and there is nothing to switch. */
+  lockedToSiteCurrency?: boolean
 }) {
   const { t } = useTranslation()
   const id = useId()
@@ -51,6 +53,19 @@ export function PricingCurrencySelector(props: {
         currency: props.siteCurrency.label,
       }),
     })
+  }
+
+  if (props.lockedToSiteCurrency) {
+    return (
+      <Field className='mb-4 gap-2'>
+        <FieldLabel htmlFor={id}>{t('Pricing currency')}</FieldLabel>
+        <p id={id} className='text-muted-foreground text-sm'>
+          {t(
+            'The site bills in CNY. Enter every price in CNY; no exchange rate is applied.'
+          )}
+        </p>
+      </Field>
+    )
   }
 
   return (

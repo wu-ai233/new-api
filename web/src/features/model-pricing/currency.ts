@@ -35,6 +35,11 @@ export function getSitePricingCurrency(
   config: CurrencyConfig
 ): PricingCurrency | null {
   if (config.quotaDisplayType === 'CNY') {
+    // A CNY-billing site prices everything directly in CNY and never converts,
+    // so the pricing editor always works in the site currency.
+    if (config.billingCurrency === 'CNY') {
+      return { label: 'CNY', symbol: '¥', exchangeRate: 1 }
+    }
     return { label: 'CNY', symbol: '¥', exchangeRate: config.usdExchangeRate }
   }
   if (config.quotaDisplayType === 'CUSTOM') {

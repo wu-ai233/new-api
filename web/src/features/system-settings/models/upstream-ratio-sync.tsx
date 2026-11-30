@@ -103,6 +103,18 @@ export function UpstreamRatioSync() {
     [currencyConfig]
   )
   const rate = isValidPricingCurrency(currency) ? currency.exchangeRate : null
+  const exchangeRateSummary = buildExchangeRateSummary()
+
+  function buildExchangeRateSummary(): string | undefined {
+    if (!isValidPricingCurrency(currency) || rate === null) return undefined
+    if (currencyConfig.billingCurrency === 'CNY') {
+      return t('Prices are set directly in CNY; no exchange rate is applied.')
+    }
+    return t('Current exchange rate: 1 USD = {{rate}} {{currency}}', {
+      rate: String(rate),
+      currency: currency.label,
+    })
+  }
   const [pricingBaseline, setPricingBaseline] =
     useState<ModelPricingConfig | null>(null)
   const [channelDialogOpen, setChannelDialogOpen] = useState(false)
@@ -367,12 +379,7 @@ export function UpstreamRatioSync() {
           pricingBaseline.options,
           after
         ),
-        exchangeRateSummary: isValidPricingCurrency(currency)
-          ? t('Current exchange rate: 1 USD = {{rate}} {{currency}}', {
-              rate: String(rate),
-              currency: currency.label,
-            })
-          : undefined,
+        exchangeRateSummary,
       })
       syncMutation.reset()
       setConflictDialogOpen(true)
@@ -396,12 +403,8 @@ export function UpstreamRatioSync() {
           onChange={(mode) => handleAdjustPrices(Object.keys(selections), mode)}
         />
         <span className='text-muted-foreground text-xs'>
-          {isValidPricingCurrency(currency)
-            ? t('Current exchange rate: 1 USD = {{rate}} {{currency}}', {
-                rate: String(rate),
-                currency: currency.label,
-              })
-            : t('A valid site exchange rate is required.')}
+          {exchangeRateSummary ??
+            t('A valid site exchange rate is required.')}
         </span>
       </div>
       <div className='min-h-0 flex-1'>
