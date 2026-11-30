@@ -2982,7 +2982,7 @@
     "footer.columns.related.links.oneApi": "One API",
     "footer.columns.related.title": "Các Dự Án Liên Quan",
     "footer.defaultCopyright": "Bản quyền được bảo lưu.",
-    "footer.new\u0061pi.projectAttributionSuffix": "Bản quyền được bảo lưu. Được thiết kế và phát triển bởi các cộng tác viên dự án.",
+    "footer.newapi.projectAttributionSuffix": "Bản quyền được bảo lưu. Được thiết kế và phát triển bởi các cộng tác viên dự án.",
     "For a stronger password": "Để mật khẩu mạnh hơn",
     "For advanced custom channels this applies only to /v1/responses routes without protocol conversion.": "Với kênh tùy chỉnh nâng cao, thiết lập này chỉ áp dụng cho các route /v1/responses không chuyển đổi giao thức.",
     "For channels added after May 10, 2025, no need to remove \".\" from model names during deployment": "Đối với các kênh được thêm sau ngày 10 tháng 5 năm 2025, không cần loại bỏ \".\" khỏi tên mô hình trong quá trình triển khai",
@@ -5142,6 +5142,7 @@
     "price_xxx": "price_xxx",
     "Price:": "Giá:",
     "Prices are in {{currency}}, with units shown below. Use USD when editing expressions directly.": "Giá tính bằng {{currency}}, theo đơn vị ghi bên dưới. Khi sửa trực tiếp biểu thức, hãy dùng USD.",
+    "Prices are set directly in CNY; no exchange rate is applied.": "Giá được đặt trực tiếp bằng CNY; không áp dụng tỷ giá.",
     "Prices changed while preparing the conversion. Try again.": "Giá đã thay đổi trong khi chuẩn bị chuyển đổi. Vui lòng thử lại.",
     "Prices for each set of conditions": "Giá tương ứng với từng điều kiện",
     "Prices of these models need attention:": "Giá của các mô hình sau cần xử lý:",
@@ -6685,6 +6686,7 @@
     "The server returned the following result. Unselected models remain pending.": "Dưới đây là kết quả do máy chủ trả về. Mô hình không được chọn vẫn chờ xử lý.",
     "The settings changed since this run.": "Cài đặt đã thay đổi kể từ lần chạy này.",
     "The setup wizard will use this database during initialization.": "Trình hướng dẫn thiết lập sẽ sử dụng cơ sở dữ liệu này trong quá trình khởi tạo.",
+    "The site bills in CNY. Enter every price in CNY; no exchange rate is applied.": "Trang này tính phí bằng CNY. Nhập mọi giá trực tiếp bằng CNY; không áp dụng tỷ giá.",
     "The site exchange rate is invalid. Prices are shown in USD.": "Tỷ giá trang web không hợp lệ. Giá được hiển thị bằng USD.",
     "The site is not available at the moment.": "Trang web hiện không khả dụng.",
     "The slug is appended to the URL:": "Slug được gắn vào URL:",
@@ -6829,6 +6831,7 @@
     "This rule does not have include_rule_name enabled, so its cache cannot be cleared by rule": "Quy tắc này chưa bật include_rule_name nên không thể xóa bộ nhớ đệm theo quy tắc",
     "This rule shares its cache and cannot be cleared separately.": "Quy tắc này dùng chung bộ nhớ đệm nên không thể xóa riêng.",
     "This session will lose access immediately and must sign in again.": "Phiên này sẽ mất quyền truy cập ngay lập tức và phải đăng nhập lại.",
+    "This site bills in CNY. Prices are entered directly in CNY and no exchange rate is applied.": "Trang này tính phí bằng CNY. Giá được nhập trực tiếp bằng CNY và không áp dụng tỷ giá.",
     "This site currently has {{count}} models enabled": "Trang này hiện đã bật {{count}} mô hình",
     "This slug conflicts with a built-in OAuth provider": "Slug này trùng với một nhà cung cấp OAuth tích hợp sẵn",
     "This slug is already in use": "Slug này đã được sử dụng",
@@ -7818,6 +7821,12 @@
     "Zhipu V4": "Zhipu V4",
     "Zoom": "Zoom",
     "Plugin routes": "Tuyến của plugin",
-    "{{on}} of {{total}} on": "Đã bật {{on}}/{{total}}"
+    "{{on}} of {{total}} on": "Đã bật {{on}}/{{total}}",
+    "Quota units charged for 1 CNY. Every price above is entered in CNY and divided by this value.": "Số đơn vị hạn mức cho mỗi 1 CNY. Tất cả giá ở trên được nhập bằng CNY và chia cho giá trị này.",
+    "Quota per unit must be a whole number": "Hạn mức mỗi đơn vị phải là số nguyên",
+    "Quota per unit must be greater than 0": "Hạn mức mỗi đơn vị phải lớn hơn 0",
+    "Quota per 1 CNY": "Hạn mức cho 1 CNY",
+    "One yuan gives this many quota units. Every price above is entered in CNY and divided by this value.": "Một nhân dân tệ cho số đơn vị hạn mức này. Tất cả giá ở trên được nhập bằng CNY và chia cho giá trị này.",
+    "1 CNY = {{quota}} quota, so a 10 CNY top-up credits {{credited}} quota": "1 CNY = {{quota}} hạn mức, nên nạp 10 CNY được {{credited}} hạn mức"
   }
 }

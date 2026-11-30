@@ -2982,7 +2982,7 @@
     "footer.columns.related.links.oneApi": "Один API",
     "footer.columns.related.title": "Связанные проекты",
     "footer.defaultCopyright": "Все права защищены.",
-    "footer.new\u0061pi.projectAttributionSuffix": "Все права защищены. Разработано участниками проекта.",
+    "footer.newapi.projectAttributionSuffix": "Все права защищены. Разработано участниками проекта.",
     "For a stronger password": "Чтобы сделать пароль надёжнее",
     "For advanced custom channels this applies only to /v1/responses routes without protocol conversion.": "Для расширенных пользовательских каналов это действует только для маршрутов /v1/responses без преобразования протокола.",
     "For channels added after May 10, 2025, no need to remove \".\" from model names during deployment": "Для каналов, добавленных после 10 мая 2025 г., не нужно удалять \".\" из имён моделей при развёртывании",
@@ -5142,6 +5142,7 @@
     "price_xxx": "price_xxx",
     "Price:": "Цена:",
     "Prices are in {{currency}}, with units shown below. Use USD when editing expressions directly.": "Цены указаны в {{currency}}, единицы — ниже. При ручном редактировании выражений используйте USD.",
+    "Prices are set directly in CNY; no exchange rate is applied.": "Цены задаются напрямую в CNY; курс не применяется.",
     "Prices changed while preparing the conversion. Try again.": "Во время подготовки цены изменились. Повторите попытку.",
     "Prices for each set of conditions": "Цены для каждого набора условий",
     "Prices of these models need attention:": "Цены этих моделей требуют внимания:",
@@ -6685,6 +6686,7 @@
     "The server returned the following result. Unselected models remain pending.": "Ниже результат, полученный от сервера. Невыбранные модели остаются в ожидании обработки.",
     "The settings changed since this run.": "Настройки изменились после этого запуска.",
     "The setup wizard will use this database during initialization.": "Мастер настройки будет использовать эту базу данных при инициализации.",
+    "The site bills in CNY. Enter every price in CNY; no exchange rate is applied.": "Сайт работает в CNY. Указывайте все цены в CNY; курс не применяется.",
     "The site exchange rate is invalid. Prices are shown in USD.": "Курс сайта недействителен. Цены отображаются в USD.",
     "The site is not available at the moment.": "Сайт в данный момент недоступен.",
     "The slug is appended to the URL:": "Слаг добавляется к URL:",
@@ -6829,6 +6831,7 @@
     "This rule does not have include_rule_name enabled, so its cache cannot be cleared by rule": "Для этого правила не включён include_rule_name, поэтому его кэш нельзя очистить по правилу",
     "This rule shares its cache and cannot be cleared separately.": "Это правило использует общий кэш, который нельзя очистить отдельно.",
     "This session will lose access immediately and must sign in again.": "Этот сеанс немедленно потеряет доступ, и потребуется повторный вход.",
+    "This site bills in CNY. Prices are entered directly in CNY and no exchange rate is applied.": "Сайт работает в CNY. Цены указываются напрямую в CNY, курс не применяется.",
     "This site currently has {{count}} models enabled": "На этом сайте сейчас включено моделей: {{count}}",
     "This slug conflicts with a built-in OAuth provider": "Этот идентификатор конфликтует со встроенным поставщиком OAuth",
     "This slug is already in use": "Этот идентификатор уже используется",
@@ -7818,6 +7821,12 @@
     "Zhipu V4": "Zhipu V4",
     "Zoom": "Zoom",
     "Plugin routes": "Маршруты плагина",
-    "{{on}} of {{total}} on": "Включено {{on}} из {{total}}"
+    "{{on}} of {{total}} on": "Включено {{on}} из {{total}}",
+    "Quota units charged for 1 CNY. Every price above is entered in CNY and divided by this value.": "Количество квот за 1 CNY. Все указанные выше цены вводятся в CNY и делятся на это значение.",
+    "Quota per unit must be a whole number": "Квота за единицу должна быть целым числом",
+    "Quota per unit must be greater than 0": "Квота за единицу должна быть больше 0",
+    "Quota per 1 CNY": "Квоты за 1 CNY",
+    "One yuan gives this many quota units. Every price above is entered in CNY and divided by this value.": "Один юань даёт столько единиц квоты. Все указанные выше цены вводятся в CNY и делятся на это значение.",
+    "1 CNY = {{quota}} quota, so a 10 CNY top-up credits {{credited}} quota": "1 CNY = {{quota}} квот, поэтому пополнение на 10 CNY начислит {{credited}} квот"
   }
 }

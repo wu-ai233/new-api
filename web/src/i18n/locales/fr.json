@@ -2982,7 +2982,7 @@
     "footer.columns.related.links.oneApi": "One API",
     "footer.columns.related.title": "Projets liés",
     "footer.defaultCopyright": "Tous droits réservés.",
-    "footer.new\u0061pi.projectAttributionSuffix": "Tous droits réservés. Conçu et développé par les contributeurs du projet.",
+    "footer.newapi.projectAttributionSuffix": "Tous droits réservés. Conçu et développé par les contributeurs du projet.",
     "For a stronger password": "Pour un mot de passe plus robuste",
     "For advanced custom channels this applies only to /v1/responses routes without protocol conversion.": "Pour les canaux personnalisés avancés, ceci ne s’applique qu’aux routes /v1/responses sans conversion de protocole.",
     "For channels added after May 10, 2025, no need to remove \".\" from model names during deployment": "Pour les canaux ajoutés après le 10 mai 2025, pas besoin de supprimer \".\" des noms de modèles lors du déploiement",
@@ -5142,6 +5142,7 @@
     "price_xxx": "price_xxx",
     "Price:": "Prix :",
     "Prices are in {{currency}}, with units shown below. Use USD when editing expressions directly.": "Prix en {{currency}}, selon les unités indiquées ci-dessous. Utilisez les USD pour modifier directement les expressions.",
+    "Prices are set directly in CNY; no exchange rate is applied.": "Les prix sont définis directement en CNY ; aucun taux de change n’est appliqué.",
     "Prices changed while preparing the conversion. Try again.": "Les prix ont changé pendant la préparation. Réessayez.",
     "Prices for each set of conditions": "Prix selon les conditions",
     "Prices of these models need attention:": "Les prix de ces modèles sont à vérifier :",
@@ -6685,6 +6686,7 @@
     "The server returned the following result. Unselected models remain pending.": "Voici le résultat renvoyé par le serveur. Les modèles non sélectionnés restent en attente.",
     "The settings changed since this run.": "Les réglages ont changé depuis cet essai.",
     "The setup wizard will use this database during initialization.": "L'assistant de configuration utilisera cette base de données lors de l'initialisation.",
+    "The site bills in CNY. Enter every price in CNY; no exchange rate is applied.": "Le site facture en CNY. Saisissez tous les prix en CNY ; aucun taux de change n’est appliqué.",
     "The site exchange rate is invalid. Prices are shown in USD.": "Le taux de change du site est invalide. Les prix sont affichés en USD.",
     "The site is not available at the moment.": "Le site n'est pas disponible pour le moment.",
     "The slug is appended to the URL:": "Le slug est ajouté à l'URL :",
@@ -6829,6 +6831,7 @@
     "This rule does not have include_rule_name enabled, so its cache cannot be cleared by rule": "Cette règle n'a pas include_rule_name activé ; son cache ne peut donc pas être vidé par règle",
     "This rule shares its cache and cannot be cleared separately.": "Cette règle utilise un cache partagé qui ne peut pas être vidé séparément.",
     "This session will lose access immediately and must sign in again.": "Cette session perdra immédiatement l’accès ; vous devrez vous reconnecter.",
+    "This site bills in CNY. Prices are entered directly in CNY and no exchange rate is applied.": "Ce site facture en CNY. Les prix sont saisis directement en CNY et aucun taux de change n’est appliqué.",
     "This site currently has {{count}} models enabled": "Ce site compte actuellement {{count}} modèles activés",
     "This slug conflicts with a built-in OAuth provider": "Ce slug entre en conflit avec un fournisseur OAuth intégré",
     "This slug is already in use": "Ce slug est déjà utilisé",
@@ -7818,6 +7821,12 @@
     "Zhipu V4": "Zhipu V4",
     "Zoom": "Zoom",
     "Plugin routes": "Routes du plugin",
-    "{{on}} of {{total}} on": "{{on}} sur {{total}} activées"
+    "{{on}} of {{total}} on": "{{on}} sur {{total}} activées",
+    "Quota units charged for 1 CNY. Every price above is entered in CNY and divided by this value.": "Unités de quota facturées pour 1 CNY. Tous les prix ci-dessus sont saisis en CNY et divisés par cette valeur.",
+    "Quota per unit must be a whole number": "Le quota par unité doit être un nombre entier",
+    "Quota per unit must be greater than 0": "Le quota par unité doit être supérieur à 0",
+    "Quota per 1 CNY": "Quota pour 1 CNY",
+    "One yuan gives this many quota units. Every price above is entered in CNY and divided by this value.": "Un yuan donne ce nombre d’unités de quota. Tous les prix ci-dessus sont saisis en CNY et divisés par cette valeur.",
+    "1 CNY = {{quota}} quota, so a 10 CNY top-up credits {{credited}} quota": "1 CNY = {{quota}} de quota, donc une recharge de 10 CNY crédite {{credited}} de quota"
   }
 }

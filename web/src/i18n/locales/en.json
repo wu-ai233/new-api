@@ -2982,7 +2982,7 @@
     "footer.columns.related.links.oneApi": "One API",
     "footer.columns.related.title": "Related Projects",
     "footer.defaultCopyright": "All rights reserved.",
-    "footer.new\u0061pi.projectAttributionSuffix": "All rights reserved. Designed and developed by the project contributors.",
+    "footer.newapi.projectAttributionSuffix": "All rights reserved. Designed and developed by the project contributors.",
     "For a stronger password": "For a stronger password",
     "For advanced custom channels this applies only to /v1/responses routes without protocol conversion.": "For advanced custom channels this applies only to /v1/responses routes without protocol conversion.",
     "For channels added after May 10, 2025, no need to remove \".\" from model names during deployment": "For channels added after May 10, 2025, no need to remove \".\" from model names during deployment",
@@ -5142,6 +5142,7 @@
     "price_xxx": "price_xxx",
     "Price:": "Price:",
     "Prices are in {{currency}}, with units shown below. Use USD when editing expressions directly.": "Prices are in {{currency}}, with units shown below. Use USD when editing expressions directly.",
+    "Prices are set directly in CNY; no exchange rate is applied.": "Prices are set directly in CNY; no exchange rate is applied.",
     "Prices changed while preparing the conversion. Try again.": "Prices changed while preparing the conversion. Try again.",
     "Prices for each set of conditions": "Prices for each set of conditions",
     "Prices of these models need attention:": "Prices of these models need attention:",
@@ -6685,6 +6686,7 @@
     "The server returned the following result. Unselected models remain pending.": "The server returned the following result. Unselected models remain pending.",
     "The settings changed since this run.": "The settings changed since this run.",
     "The setup wizard will use this database during initialization.": "The setup wizard will use this database during initialization.",
+    "The site bills in CNY. Enter every price in CNY; no exchange rate is applied.": "The site bills in CNY. Enter every price in CNY; no exchange rate is applied.",
     "The site exchange rate is invalid. Prices are shown in USD.": "The site exchange rate is invalid. Prices are shown in USD.",
     "The site is not available at the moment.": "The site is not available at the moment.",
     "The slug is appended to the URL:": "The slug is appended to the URL:",
@@ -6829,6 +6831,7 @@
     "This rule does not have include_rule_name enabled, so its cache cannot be cleared by rule": "This rule does not have include_rule_name enabled, so its cache cannot be cleared by rule",
     "This rule shares its cache and cannot be cleared separately.": "This rule shares its cache and cannot be cleared separately.",
     "This session will lose access immediately and must sign in again.": "This session will lose access immediately and must sign in again.",
+    "This site bills in CNY. Prices are entered directly in CNY and no exchange rate is applied.": "This site bills in CNY. Prices are entered directly in CNY and no exchange rate is applied.",
     "This site currently has {{count}} models enabled": "This site currently has {{count}} models enabled",
     "This slug conflicts with a built-in OAuth provider": "This slug conflicts with a built-in OAuth provider",
     "This slug is already in use": "This slug is already in use",
@@ -7818,6 +7821,12 @@
     "Zhipu V4": "Zhipu V4",
     "Zoom": "Zoom",
     "Plugin routes": "Plugin routes",
-    "{{on}} of {{total}} on": "{{on}} of {{total}} on"
+    "{{on}} of {{total}} on": "{{on}} of {{total}} on",
+    "Quota units charged for 1 CNY. Every price above is entered in CNY and divided by this value.": "Quota units charged for 1 CNY. Every price above is entered in CNY and divided by this value.",
+    "Quota per unit must be a whole number": "Quota per unit must be a whole number",
+    "Quota per unit must be greater than 0": "Quota per unit must be greater than 0",
+    "Quota per 1 CNY": "Quota per 1 CNY",
+    "One yuan gives this many quota units. Every price above is entered in CNY and divided by this value.": "One yuan gives this many quota units. Every price above is entered in CNY and divided by this value.",
+    "1 CNY = {{quota}} quota, so a 10 CNY top-up credits {{credited}} quota": "1 CNY = {{quota}} quota, so a 10 CNY top-up credits {{credited}} quota"
   }
 }

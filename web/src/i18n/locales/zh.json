@@ -2982,7 +2982,7 @@
     "footer.columns.related.links.oneApi": "One API",
     "footer.columns.related.title": "相关项目",
     "footer.defaultCopyright": "版权所有。",
-    "footer.new\u0061pi.projectAttributionSuffix": "版权所有，由项目贡献者设计与开发。",
+    "footer.newapi.projectAttributionSuffix": "版权所有，由项目贡献者设计与开发。",
     "For a stronger password": "让密码更强",
     "For advanced custom channels this applies only to /v1/responses routes without protocol conversion.": "高级自定义渠道仅对 /v1/responses 且不做协议转换的路由生效。",
     "For channels added after May 10, 2025, no need to remove \".\" from model names during deployment": "对于 2025 年 5 月 10 日之后添加的渠道，在部署时无需从模型名称中移除 \".\"",
@@ -5142,6 +5142,7 @@
     "price_xxx": "price_xxx",
     "Price:": "价格：",
     "Prices are in {{currency}}, with units shown below. Use USD when editing expressions directly.": "价格以 {{currency}} 计，单位见下方标注。手动编辑表达式时请使用美元。",
+    "Prices are set directly in CNY; no exchange rate is applied.": "价格直接按人民币设置，不进行汇率换算。",
     "Prices changed while preparing the conversion. Try again.": "准备转换时价格已变更，请重试。",
     "Prices for each set of conditions": "不同条件对应的价格",
     "Prices of these models need attention:": "以下模型的价格需要处理：",
@@ -6685,6 +6686,7 @@
     "The server returned the following result. Unselected models remain pending.": "以下为服务器返回的处理结果，未勾选的模型仍保留为待处理项。",
     "The settings changed since this run.": "设置改过了，再运行一次看看。",
     "The setup wizard will use this database during initialization.": "设置向导将在初始化过程中使用此数据库。",
+    "The site bills in CNY. Enter every price in CNY; no exchange rate is applied.": "本站以人民币计价结算，所有价格直接按人民币填写，不进行汇率换算。",
     "The site exchange rate is invalid. Prices are shown in USD.": "站点汇率无效，价格以美元显示。",
     "The site is not available at the moment.": "该站点目前不可用。",
     "The slug is appended to the URL:": "别名将附加到 URL:",
@@ -6829,6 +6831,7 @@
     "This rule does not have include_rule_name enabled, so its cache cannot be cleared by rule": "该规则未启用 include_rule_name，无法按规则清空缓存",
     "This rule shares its cache and cannot be cleared separately.": "此规则使用共享缓存，无法单独清空。",
     "This session will lose access immediately and must sign in again.": "此会话将立即失去访问权限，并且必须重新登录。",
+    "This site bills in CNY. Prices are entered directly in CNY and no exchange rate is applied.": "本站以人民币计价结算，价格直接按人民币填写，不进行汇率换算。",
     "This site currently has {{count}} models enabled": "本站当前已启用模型，总计 {{count}} 个",
     "This slug conflicts with a built-in OAuth provider": "该 Slug 与内置 OAuth 提供商冲突",
     "This slug is already in use": "该 Slug 已被使用",
@@ -7818,6 +7821,12 @@
     "Zhipu V4": "智谱 V4",
     "Zoom": "缩放",
     "Plugin routes": "插件路由",
-    "{{on}} of {{total}} on": "已开启 {{on}}/{{total}}"
+    "{{on}} of {{total}} on": "已开启 {{on}}/{{total}}",
+    "Quota units charged for 1 CNY. Every price above is entered in CNY and divided by this value.": "1 元人民币对应的额度数。以上各项价格均以人民币填写，并按此值换算为额度。",
+    "Quota per unit must be a whole number": "每单位额度必须为整数",
+    "Quota per unit must be greater than 0": "每单位额度必须大于 0",
+    "Quota per 1 CNY": "1 元对应的额度",
+    "One yuan gives this many quota units. Every price above is entered in CNY and divided by this value.": "1 元人民币对应的额度数。以上各项价格均以人民币填写，并按此值换算为额度。",
+    "1 CNY = {{quota}} quota, so a 10 CNY top-up credits {{credited}} quota": "1 元 = {{quota}} 额度，即充值 10 元可获得 {{credited}} 额度"
   }
 }

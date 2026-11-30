@@ -2982,7 +2982,7 @@
     "footer.columns.related.links.oneApi": "1つのAPI",
     "footer.columns.related.title": "関連プロジェクト",
     "footer.defaultCopyright": "すべての権利を留保します。",
-    "footer.new\u0061pi.projectAttributionSuffix": "すべての権利を留保します。プロジェクトコントリビューターにより設計・開発されています。",
+    "footer.newapi.projectAttributionSuffix": "すべての権利を留保します。プロジェクトコントリビューターにより設計・開発されています。",
     "For a stronger password": "より強いパスワードにするには",
     "For advanced custom channels this applies only to /v1/responses routes without protocol conversion.": "高度なカスタムチャネルでは、プロトコル変換を行わない /v1/responses ルートにのみ適用されます。",
     "For channels added after May 10, 2025, no need to remove \".\" from model names during deployment": "2025 年 5 月 10 日以降に追加されたチャネルの場合、デプロイ時にモデル名から「.」を削除する必要はありません",
@@ -5142,6 +5142,7 @@
     "price_xxx": "price_xxx",
     "Price:": "価格：",
     "Prices are in {{currency}}, with units shown below. Use USD when editing expressions directly.": "価格は{{currency}}で入力してください。単位は下に表示されています。式を直接編集する場合は米ドルを使用してください。",
+    "Prices are set directly in CNY; no exchange rate is applied.": "価格は CNY で直接設定されます。為替レートは適用されません。",
     "Prices changed while preparing the conversion. Try again.": "変換の準備中に価格が変更されました。もう一度お試しください。",
     "Prices for each set of conditions": "各条件に対応する料金",
     "Prices of these models need attention:": "次のモデルの価格を確認してください：",
@@ -6685,6 +6686,7 @@
     "The server returned the following result. Unselected models remain pending.": "サーバーから返された処理結果です。未選択のモデルは保留のままです。",
     "The settings changed since this run.": "この実行の後に設定が変わりました。",
     "The setup wizard will use this database during initialization.": "セットアップウィザードは初期化時にこのデータベースを使用します。",
+    "The site bills in CNY. Enter every price in CNY; no exchange rate is applied.": "このサイトは CNY で課金されます。すべての価格を CNY で入力してください。為替レートは適用されません。",
     "The site exchange rate is invalid. Prices are shown in USD.": "サイトの為替レートが無効なため、価格は米ドルで表示されます。",
     "The site is not available at the moment.": "現在、このサイトは利用できません。",
     "The slug is appended to the URL:": "スラッグがURLに追加されます:",
@@ -6829,6 +6831,7 @@
     "This rule does not have include_rule_name enabled, so its cache cannot be cleared by rule": "このルールは include_rule_name が有効になっていないため、ルール単位でキャッシュをクリアできません",
     "This rule shares its cache and cannot be cleared separately.": "このルールはキャッシュを共有しているため、個別に削除できません。",
     "This session will lose access immediately and must sign in again.": "このセッションは直ちにアクセスできなくなり、再度サインインが必要になります。",
+    "This site bills in CNY. Prices are entered directly in CNY and no exchange rate is applied.": "このサイトは CNY で課金されます。価格は CNY で直接入力され、為替レートは適用されません。",
     "This site currently has {{count}} models enabled": "このサイトでは現在 {{count}} 個のモデルが有効です",
     "This slug conflicts with a built-in OAuth provider": "このスラッグは組み込みの OAuth プロバイダーと競合しています",
     "This slug is already in use": "このスラッグは既に使用されています",
@@ -7818,6 +7821,12 @@
     "Zhipu V4": "Zhipu V 4",
     "Zoom": "ズーム",
     "Plugin routes": "プラグインルート",
-    "{{on}} of {{total}} on": "{{total}} 件中 {{on}} 件オン"
+    "{{on}} of {{total}} on": "{{total}} 件中 {{on}} 件オン",
+    "Quota units charged for 1 CNY. Every price above is entered in CNY and divided by this value.": "1 CNY あたりのクォータ数。上記の価格はすべて CNY で入力され、この値で割ってクォータに換算されます。",
+    "Quota per unit must be a whole number": "クォータ単価は整数で入力してください",
+    "Quota per unit must be greater than 0": "クォータ単価は 0 より大きい必要があります",
+    "Quota per 1 CNY": "1 CNY あたりのクォータ",
+    "One yuan gives this many quota units. Every price above is entered in CNY and divided by this value.": "1 元で得られるクォータ数です。上記の価格はすべて CNY で入力され、この値で割ってクォータに換算されます。",
+    "1 CNY = {{quota}} quota, so a 10 CNY top-up credits {{credited}} quota": "1 CNY = {{quota}} クォータのため、10 CNY のチャージで {{credited}} クォータが加算されます"
   }
 }
