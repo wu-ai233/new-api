@@ -5421,7 +5421,7 @@
     "Register Passkey": "Регистрация Passkey",
     "Registered": "Зарегистрирован",
     "Registered a passkey": "Ключ доступа зарегистрирован",
-    "Registration Enabled": "Регистрация включена",
+    "Enable Registration": "Разрешить регистрацию",
     "Registration flow expired. Please try again.": "Процесс регистрации истёк. Повторите попытку.",
     "Registry (optional)": "Реестр (необязательно)",
     "Registry secret": "Секрет реестра",

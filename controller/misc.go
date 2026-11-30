@@ -219,6 +219,12 @@ func GetHomePageContent(c *gin.Context) {
 }
 
 func SendEmailVerification(c *gin.Context) {
+	// Refuse before generating a code or sending mail: once registration is
+	// closed the code can never be used, so sending it only burns a delivery.
+	if !common.RegisterEnabled {
+		common.ApiErrorT(c, "New user registration has been disabled by administrator")
+		return
+	}
 	email, err := service.ValidateAccountEmail(c.Query("email"))
 	if err != nil {
 		writeSecurityOperationError(c, err)

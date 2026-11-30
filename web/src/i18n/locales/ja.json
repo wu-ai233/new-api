@@ -5421,7 +5421,7 @@
     "Register Passkey": "Passkeyの登録",
     "Registered": "登録済み",
     "Registered a passkey": "パスキーを登録しました",
-    "Registration Enabled": "登録が有効",
+    "Enable Registration": "登録を有効にする",
     "Registration flow expired. Please try again.": "登録手続きの有効期限が切れました。もう一度お試しください。",
     "Registry (optional)": "レジストリ (オプション)",
     "Registry secret": "レジストリ シークレット",

@@ -1166,3 +1166,33 @@ func TestOAuthRegistrationPersistsInviter(t *testing.T) {
 		})
 	}
 }
+
+// Registration is closed, so a verification mail could never be used. The
+// endpoint must refuse instead of sending a code nobody can redeem.
+func TestSendEmailVerificationRefusesWhenRegistrationIsDisabled(t *testing.T) {
+	setupSecurityEnrollmentTest(t)
+
+	previousRegister := common.RegisterEnabled
+	t.Cleanup(func() { common.RegisterEnabled = previousRegister })
+	common.RegisterEnabled = false
+
+	const email = "closed-registration@example.com"
+	previousRedis := common.RedisEnabled
+	common.RedisEnabled = false
+	t.Cleanup(func() { common.RedisEnabled = previousRedis })
+
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest(http.MethodGet, "/api/verification", nil)
+	ctx.Request.URL.RawQuery = "email=" + email
+
+	SendEmailVerification(ctx)
+
+	var response struct {
+		Success bool   `json:"success"`
+		Message string `json:"message"`
+	}
+	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
+	assert.False(t, response.Success, recorder.Body.String())
+	assert.Contains(t, response.Message, "registration has been disabled")
+}

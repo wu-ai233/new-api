@@ -116,6 +116,8 @@ export function SignUpForm({
     status?.oauth_register_enabled ??
     status?.data?.oauth_register_enabled ??
     true
+  const registerEnabled =
+    status?.register_enabled ?? status?.data?.register_enabled ?? true
   const hasWeChatLogin = Boolean(status?.wechat_login)
   const turnstileReady = !isTurnstileEnabled || Boolean(turnstileToken)
 
@@ -195,6 +197,14 @@ export function SignUpForm({
   }
 
   async function handleSendVerificationCode() {
+    // Registration is closed, so any code sent here can never be used; stop
+    // before the request so no mail or Turnstile challenge is spent.
+    if (registerEnabled === false) {
+      toast.error(
+        t('New user registration has been disabled by administrator')
+      )
+      return
+    }
     if (await sendCode(emailValue || '')) {
       setTurnstileToken('')
       setTurnstileWidgetKey((current) => current + 1)

@@ -141,7 +141,7 @@ export function BasicAuthSection({ defaultValues }: BasicAuthSectionProps) {
             render={({ field }) => (
               <SettingsSwitchItem>
                 <SettingsSwitchContent>
-                  <FormLabel>{t('Registration Enabled')}</FormLabel>
+                  <FormLabel>{t('Enable Registration')}</FormLabel>
                   <FormDescription>
                     {t('Allow new users to register')}
                   </FormDescription>
