@@ -81,6 +81,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
+import { getKnownGroupLabelKey } from '@/lib/group-label'
 
 import { safeJsonParse } from '../utils/json-parser'
 import { GroupSpecialUsableRulesEditor } from './group-special-usable-editor'
@@ -657,16 +658,26 @@ function GroupPricingTable({
                 id: 'group',
                 header: t('Group name'),
                 className: 'min-w-40',
-                cell: (row) => (
-                  <Input
-                    value={row.name}
-                    aria-label={t('Group name')}
-                    onChange={(event) =>
-                      updateRow(row._id, 'name', event.target.value)
-                    }
-                    aria-invalid={duplicateNames.includes(row.name.trim())}
-                  />
-                ),
+                cell: (row) => {
+                  const labelKey = getKnownGroupLabelKey(row.name)
+                  return (
+                    <div className='flex flex-col gap-1'>
+                      <Input
+                        value={row.name}
+                        aria-label={t('Group name')}
+                        onChange={(event) =>
+                          updateRow(row._id, 'name', event.target.value)
+                        }
+                        aria-invalid={duplicateNames.includes(row.name.trim())}
+                      />
+                      {labelKey && (
+                        <span className='text-muted-foreground text-xs'>
+                          {t(labelKey)}
+                        </span>
+                      )}
+                    </div>
+                  )
+                },
               },
               {
                 id: 'ratio',

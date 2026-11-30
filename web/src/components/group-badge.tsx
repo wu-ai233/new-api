@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { getKnownGroupLabelKey } from '@/lib/group-label'
 import { cn } from '@/lib/utils'
 
 import { StatusBadge, type StatusBadgeProps } from './status-badge'
@@ -75,6 +76,8 @@ function getGroupLabel(params: {
   if (params.labelOverride) return params.labelOverride
   if (params.isEmptyGroup) return params.t('User Group')
   if (params.isAutoGroup) return params.t('Auto')
+  const labelKey = getKnownGroupLabelKey(params.groupName)
+  if (labelKey) return params.t(labelKey)
   return params.groupName ?? ''
 }
 
