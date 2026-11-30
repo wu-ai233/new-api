@@ -32,6 +32,8 @@ import (
 	"github.com/QuantumNous/new-api/router"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/service/authz"
+	"github.com/QuantumNous/new-api/setting/billing_setting"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	_ "github.com/QuantumNous/new-api/setting/performance_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 
@@ -326,6 +328,11 @@ func InitResources() error {
 
 	// 加载环境变量
 	common.InitEnv()
+	operation_setting.SetBillingCurrency(os.Getenv("BILLING_CURRENCY"))
+	if operation_setting.IsCNYBilling() {
+		billing_setting.DisableBuiltinBillingExpr()
+		ratio_setting.DisableBuiltinModelPrices()
+	}
 
 	logger.SetupLogger()
 

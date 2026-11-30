@@ -37,3 +37,8 @@ var builtinBillingExpr = map[string]string{
 	constant.DeepSeekSearchModel: `tier("request", fixed(0.00075))`,
 	constant.DeepSeekFetchModel:  `tier("request", fixed(0.00075))`,
 }
+
+// DisableBuiltinBillingExpr 在人民币计价时清空内置的美元价格，所有模型必须由管理员用人民币配价。
+func DisableBuiltinBillingExpr() {
+	builtinBillingExpr = map[string]string{}
+}

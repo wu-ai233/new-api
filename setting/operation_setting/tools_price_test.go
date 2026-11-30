@@ -112,6 +112,39 @@ func TestToolPriceCustomFunctionHasNoHardcodedFallback(t *testing.T) {
 	assert.Equal(t, 0.0, GetToolPrice("lookup_customer"))
 }
 
+func TestToolPriceHardcodedFallbacksConvertVendorCurrencyForCNYBilling(t *testing.T) {
+	preserveToolPrices(t)
+	original := billingCurrency
+	t.Cleanup(func() { billingCurrency = original })
+	toolPriceSetting.Prices = map[string]float64{}
+
+	for _, cn := range []string{"USD", "CNY"} {
+		SetBillingCurrency(cn)
+		RebuildToolPriceIndex()
+
+		factor := 1.0
+		if cn == "CNY" {
+			factor = BuiltinUSDPricesToCNY
+		}
+		// Vendors quoting USD are converted; vendors quoting CNY keep the price.
+		assert.Equal(t, 10*factor, GetToolPrice("web_search"), cn)
+		assert.Equal(t, 2.5*factor, GetToolPrice("file_search"), cn)
+		assert.Equal(t, 14*factor, GetToolPrice("google_search"), cn)
+		assert.Equal(t, 35*factor, GetToolPriceForModel("google_search_grounded_prompt", "gemini-2.5-flash"), cn)
+		// xAI quotes USD and DeepSeek quotes USD: both are converted.
+		assert.Equal(t, 5*factor, GetToolPriceForModel("web_search", "grok-4"), cn)
+		assert.Equal(t, 0.75*factor, GetToolPrice("deepseek_search"), cn)
+		assert.Equal(t, 10.0, GetToolPrice("search_std"), cn)
+		assert.Equal(t, 4.0, GetToolPrice("search_strategy_max"), cn)
+
+		wantAudio := 1.0
+		if cn == "CNY" {
+			wantAudio = BuiltinUSDPricesToCNY
+		}
+		assert.Equal(t, wantAudio, GetGeminiInputAudioPricePerMillionTokens("gemini-2.5-flash"), cn)
+	}
+}
+
 func TestValidateToolPricesJSON(t *testing.T) {
 	valid := []string{
 		`{}`,

@@ -332,6 +332,13 @@ var defaultCompletionRatio = map[string]float64{
 	"gpt-image-1":    8,
 }
 
+// DisableBuiltinModelPrices 在人民币计价时清空内置的美元模型倍率和按次价格，
+// 必须在 InitRatioSettings 之前调用。
+func DisableBuiltinModelPrices() {
+	defaultModelRatio = map[string]float64{}
+	defaultModelPrice = map[string]float64{}
+}
+
 // InitRatioSettings initializes all model related settings maps
 func InitRatioSettings() {
 	modelPriceMap.AddAll(defaultModelPrice)

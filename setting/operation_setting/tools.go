@@ -28,6 +28,7 @@ import (
 
 const ToolPriceOptionKey = "tool_price_setting.prices"
 
+// Built-in tool list prices, USD per 1,000 calls.
 const (
 	defaultWebSearchToolPrice        = 10.0
 	defaultWebSearchPreviewToolPrice = 10.0
@@ -37,19 +38,39 @@ const (
 	defaultSearchPreviewModelPrice   = 25.0
 )
 
+// BuiltinUSDPricesToCNY converts the built-in prices a vendor quotes in USD
+// (USD per 1,000 calls, USD per 1M audio tokens) into the site currency when
+// the site bills in CNY. It is applied once when the built-in price is read;
+// sites that bill in CNY keep every price in CNY and never convert at request
+// time. Prices vendors already quote in CNY are left untouched.
+const BuiltinUSDPricesToCNY = 7.3
+
+// usdToSiteCurrency converts a built-in vendor USD list price into the site
+// billing currency. A USD-billing site uses the price as published.
+func usdToSiteCurrency(usd float64) float64 {
+	if IsCNYBilling() {
+		return math.Round(usd*BuiltinUSDPricesToCNY*10000) / 10000
+	}
+	return usd
+}
+
 // seedHardcodedToolPrices injects compile-time built-in fallbacks (tool
 // defaults and model-prefix overrides) into the destination. The source is
 // constants, not a mutable package map or operator configuration.
 func seedHardcodedToolPrices(prices map[string]float64) {
-	prices["web_search"] = defaultWebSearchToolPrice
-	prices["web_search_preview"] = defaultWebSearchPreviewToolPrice
-	prices["file_search"] = defaultFileSearchToolPrice
-	prices["google_search"] = defaultGoogleSearchToolPrice
-	prices["image_generation"] = defaultImageGenerationToolPrice
-	prices["web_search_preview:gpt-4o*"] = defaultSearchPreviewModelPrice
-	prices["web_search_preview:gpt-4.1*"] = defaultSearchPreviewModelPrice
-	prices["web_search_preview:gpt-4o-mini*"] = defaultSearchPreviewModelPrice
-	prices["web_search_preview:gpt-4.1-mini*"] = defaultSearchPreviewModelPrice
+	// Vendor USD list prices converted once for a CNY-billing site; an
+	// operator price, CNY or not, always wins over these seeds. Prices that
+	// the vendor itself quotes in CNY are stored as published.
+	usdPrice := usdToSiteCurrency
+	prices["web_search"] = usdPrice(defaultWebSearchToolPrice)
+	prices["web_search_preview"] = usdPrice(defaultWebSearchPreviewToolPrice)
+	prices["file_search"] = usdPrice(defaultFileSearchToolPrice)
+	prices["google_search"] = usdPrice(defaultGoogleSearchToolPrice)
+	prices["image_generation"] = usdPrice(defaultImageGenerationToolPrice)
+	prices["web_search_preview:gpt-4o*"] = usdPrice(defaultSearchPreviewModelPrice)
+	prices["web_search_preview:gpt-4.1*"] = usdPrice(defaultSearchPreviewModelPrice)
+	prices["web_search_preview:gpt-4o-mini*"] = usdPrice(defaultSearchPreviewModelPrice)
+	prices["web_search_preview:gpt-4.1-mini*"] = usdPrice(defaultSearchPreviewModelPrice)
 
 	// Google Search grounding (USD per 1K, ai.google.dev/gemini-api/docs/pricing
 	// and cloud.google.com/vertex-ai/generative-ai/pricing): Gemini 3 bills each
@@ -59,9 +80,9 @@ func seedHardcodedToolPrices(prices map[string]float64) {
 	prices["google_search:gemini-2.5*"] = 0
 	prices["google_search:gemini-2.0*"] = 0
 	prices["google_search:gemini-1.5*"] = 0
-	prices["google_search_grounded_prompt:gemini-2.5*"] = 35
-	prices["google_search_grounded_prompt:gemini-2.0*"] = 35
-	prices["google_search_grounded_prompt:gemini-1.5*"] = 35
+	prices["google_search_grounded_prompt:gemini-2.5*"] = usdPrice(35)
+	prices["google_search_grounded_prompt:gemini-2.0*"] = usdPrice(35)
+	prices["google_search_grounded_prompt:gemini-1.5*"] = usdPrice(35)
 
 	// Vendor search tiers, verbatim in the vendor's list currency per 1K
 	// calls. CNY: Zhipu search engines, 0.01/0.03/0.05 CNY per call
@@ -81,18 +102,18 @@ func seedHardcodedToolPrices(prices map[string]float64) {
 	prices["search_strategy_max"] = 4
 	prices["search_strategy_agent"] = 4
 	prices["search_strategy_agent_max"] = 4
-	prices["bing_web_search"] = 14
-	prices["web_search:grok*"] = 5
-	prices["x_search_posts"] = 5
-	prices["x_search_profiles"] = 10
+	prices["bing_web_search"] = usdPrice(14)
+	prices["web_search:grok*"] = usdPrice(5)
+	prices["x_search_posts"] = usdPrice(5)
+	prices["x_search_profiles"] = usdPrice(10)
 
 	// DeepSeek Search and Fetch APIs, $0.75 per 1,000 successful requests
 	// each (https://api-docs.deepseek.com/quick_start/pricing), for the
 	// searches and page fetches DeepSeek runs server-side for Claude Code and
 	// Codex traffic. /v1/tools/search and /v1/tools/fetch bill through the
 	// deepseek-search and deepseek-fetch model prices instead.
-	prices["deepseek_search"] = 0.75
-	prices["deepseek_fetch"] = 0.75
+	prices["deepseek_search"] = usdPrice(0.75)
+	prices["deepseek_fetch"] = usdPrice(0.75)
 }
 
 // ToolPriceSetting is managed by config.GlobalConfig.Register.
@@ -308,24 +329,27 @@ const (
 	GeminiRoboticsER15InputAudioPrice       = 1.00
 )
 
+// GetGeminiInputAudioPricePerMillionTokens returns the built-in audio input
+// price for the model in the site billing currency. The constants are the
+// vendor's USD list prices, so a CNY-billing site converts them.
 func GetGeminiInputAudioPricePerMillionTokens(modelName string) float64 {
 	if strings.HasPrefix(modelName, "gemini-2.5-flash-preview-native-audio") {
-		return Gemini25FlashNativeAudioInputAudioPrice
+		return usdToSiteCurrency(Gemini25FlashNativeAudioInputAudioPrice)
 	}
 	if strings.HasPrefix(modelName, "gemini-2.5-flash-preview-lite") {
-		return Gemini25FlashLitePreviewInputAudioPrice
+		return usdToSiteCurrency(Gemini25FlashLitePreviewInputAudioPrice)
 	}
 	if strings.HasPrefix(modelName, "gemini-2.5-flash-preview") {
-		return Gemini25FlashPreviewInputAudioPrice
+		return usdToSiteCurrency(Gemini25FlashPreviewInputAudioPrice)
 	}
 	if strings.HasPrefix(modelName, "gemini-2.5-flash") {
-		return Gemini25FlashProductionInputAudioPrice
+		return usdToSiteCurrency(Gemini25FlashProductionInputAudioPrice)
 	}
 	if strings.HasPrefix(modelName, "gemini-2.0-flash") {
-		return Gemini20FlashInputAudioPrice
+		return usdToSiteCurrency(Gemini20FlashInputAudioPrice)
 	}
 	if strings.HasPrefix(modelName, "gemini-robotics-er-1.5") {
-		return GeminiRoboticsER15InputAudioPrice
+		return usdToSiteCurrency(GeminiRoboticsER15InputAudioPrice)
 	}
 	return 0
 }

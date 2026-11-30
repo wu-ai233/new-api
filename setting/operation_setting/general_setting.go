@@ -1,6 +1,10 @@
 package operation_setting
 
-import "github.com/QuantumNous/new-api/setting/config"
+import (
+	"strings"
+
+	"github.com/QuantumNous/new-api/setting/config"
+)
 
 // 额度展示类型
 const (
@@ -43,22 +47,67 @@ func GetGeneralSetting() *GeneralSetting {
 
 // IsCurrencyDisplay 是否以货币形式展示（美元或人民币）
 func IsCurrencyDisplay() bool {
-	return generalSetting.QuotaDisplayType != QuotaDisplayTypeTokens
+	return GetQuotaDisplayType() != QuotaDisplayTypeTokens
+}
+
+// 计价货币
+const (
+	BillingCurrencyUSD = "USD"
+	BillingCurrencyCNY = "CNY"
+)
+
+// billingCurrency 是部署级计价货币，由环境变量 BILLING_CURRENCY 在启动时设置，
+// 运行中不可切换：内置美元默认价格只在启动时决定是否加载。
+var billingCurrency = BillingCurrencyUSD
+
+// SetBillingCurrency 在启动时设置计价货币，未知值按 USD 处理。
+func SetBillingCurrency(currency string) {
+	if strings.EqualFold(strings.TrimSpace(currency), BillingCurrencyCNY) {
+		billingCurrency = BillingCurrencyCNY
+		return
+	}
+	billingCurrency = BillingCurrencyUSD
+}
+
+// IsCNYBilling 是否以人民币计价。此时 1 元 = QuotaPerUnit 额度，所有价格直接按人民币填写，
+// 不经过请求时的汇率换算。内置模型倍率与表达式价格不由美元表加载，管理员需用人民币配价；
+// 内置工具调用与音频价格是厂商公布的美元价，读取时按 BuiltinUSDPricesToCNY 一次换算。
+func IsCNYBilling() bool {
+	return billingCurrency == BillingCurrencyCNY
+}
+
+// GetBillingCurrencyCode 返回支付网关使用的币种代码
+func GetBillingCurrencyCode() string {
+	if IsCNYBilling() {
+		return BillingCurrencyCNY
+	}
+	return BillingCurrencyUSD
+}
+
+// GetEffectiveUSDExchangeRate 人民币计价时恒为 1，不使用汇率
+func GetEffectiveUSDExchangeRate() float64 {
+	if IsCNYBilling() {
+		return 1
+	}
+	return USDExchangeRate
 }
 
 // IsCNYDisplay 是否以人民币展示
 func IsCNYDisplay() bool {
-	return generalSetting.QuotaDisplayType == QuotaDisplayTypeCNY
+	return GetQuotaDisplayType() == QuotaDisplayTypeCNY
 }
 
 // GetQuotaDisplayType 返回额度展示类型
 func GetQuotaDisplayType() string {
+	if IsCNYBilling() && generalSetting.QuotaDisplayType != QuotaDisplayTypeTokens {
+		return QuotaDisplayTypeCNY
+	}
 	return generalSetting.QuotaDisplayType
 }
 
 // GetCurrencySymbol 返回当前展示类型对应符号
 func GetCurrencySymbol() string {
-	switch generalSetting.QuotaDisplayType {
+	switch GetQuotaDisplayType() {
 	case QuotaDisplayTypeUSD:
 		return "$"
 	case QuotaDisplayTypeCNY:
@@ -75,7 +124,10 @@ func GetCurrencySymbol() string {
 
 // GetUsdToCurrencyRate 返回 1 USD = X <currency> 的 X（TOKENS 不适用）
 func GetUsdToCurrencyRate(usdToCny float64) float64 {
-	switch generalSetting.QuotaDisplayType {
+	if IsCNYBilling() {
+		return 1
+	}
+	switch GetQuotaDisplayType() {
 	case QuotaDisplayTypeUSD:
 		return 1
 	case QuotaDisplayTypeCNY:

@@ -1,7 +1,9 @@
 package model
 
 import (
+	"fmt"
 	"maps"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -167,7 +169,14 @@ func InitOptionMap() {
 	common.OptionMap["TopUpLink"] = common.TopUpLink
 	//common.OptionMap["ChatLink"] = common.ChatLink
 	//common.OptionMap["ChatLink2"] = common.ChatLink2
-	common.OptionMap["QuotaPerUnit"] = strconv.FormatFloat(common.QuotaPerUnit, 'f', -1, 64)
+	// A CNY-billing deployment prices directly in yuan, so one yuan maps to a
+	// round quota count. A stored option still wins: LoadOptionsFromDatabase
+	// runs right after this and overwrites the default.
+	if operation_setting.IsCNYBilling() {
+		common.OptionMap["QuotaPerUnit"] = strconv.FormatFloat(common.CNYQuotaPerUnit, 'f', -1, 64)
+	} else {
+		common.OptionMap["QuotaPerUnit"] = strconv.FormatFloat(common.QuotaPerUnit, 'f', -1, 64)
+	}
 	common.OptionMap["RetryTimes"] = strconv.Itoa(common.RetryTimes)
 	common.OptionMap["DataExportInterval"] = strconv.Itoa(common.DataExportInterval)
 	common.OptionMap["DataExportDefaultTime"] = common.DataExportDefaultTime
@@ -285,6 +294,23 @@ func validateOptionValue(key string, value string) error {
 	if key == "MaxTokenAutoGroups" {
 		return setting.ValidateMaxTokenAutoGroups(value)
 	}
+	if key == "QuotaPerUnit" {
+		return validateQuotaPerUnit(value)
+	}
+	return nil
+}
+
+// validateQuotaPerUnit rejects values that would make every amount conversion
+// divide by zero or overflow. The unit is the divisor between a currency amount
+// and stored quota, so it must be a whole number of at least 1.
+func validateQuotaPerUnit(value string) error {
+	quotaPerUnit, err := strconv.ParseFloat(value, 64)
+	if err != nil {
+		return fmt.Errorf("invalid QuotaPerUnit: %w", err)
+	}
+	if math.IsNaN(quotaPerUnit) || math.IsInf(quotaPerUnit, 0) || quotaPerUnit < 1 {
+		return fmt.Errorf("QuotaPerUnit must be at least 1, got %s", value)
+	}
 	return nil
 }
 
@@ -395,6 +421,21 @@ func updateOptionMap(key string, value string) (err error) {
 	}
 	common.OptionMapRWMutex.Lock()
 	defer common.OptionMapRWMutex.Unlock()
+
+	// QuotaPerUnit is the yuan-to-quota divisor; zero or a non-number would make
+	// every amount conversion divide by zero. Validate again here because
+	// LoadOptionsFromDatabase reaches this function without going through
+	// UpdateOption, so a rejected value must not enter OptionMap either.
+	if key == "QuotaPerUnit" {
+		if err := validateQuotaPerUnit(value); err != nil {
+			return err
+		}
+		common.OptionMap[key] = value
+		quotaPerUnit, _ := strconv.ParseFloat(value, 64)
+		common.QuotaPerUnit = quotaPerUnit
+		return nil
+	}
+
 	common.OptionMap[key] = value
 
 	// 检查是否是模型配置 - 使用更规范的方式处理
@@ -700,7 +741,8 @@ func updateOptionMap(key string, value string) (err error) {
 	case "ChannelDisableThreshold":
 		common.ChannelDisableThreshold, _ = strconv.ParseFloat(value, 64)
 	case "QuotaPerUnit":
-		common.QuotaPerUnit, _ = strconv.ParseFloat(value, 64)
+		// Handled in updateOptionMap before OptionMap accepts the value so an
+		// invalid number never reaches the runtime divisor.
 	case "AutomaticDisableKeywords":
 		operation_setting.AutomaticDisableKeywordsFromString(value)
 	case "AutomaticDisableStatusCodes":
