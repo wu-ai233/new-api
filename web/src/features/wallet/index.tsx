@@ -84,12 +84,18 @@ export function Wallet(props: WalletProps) {
   const { currency } = useSystemConfig()
   const { topupInfo, presetAmounts, loading: topupLoading } = useTopupInfo()
 
-  // Calculate effective exchange rate - when display type is USD, use rate of 1
+  // A CNY-billing site charges directly in CNY, and a USD display needs no
+  // conversion; only a non-CNY site quoting in CNY uses its rate.
   const effectiveUsdExchangeRate = useMemo(() => {
+    if (currency?.billingCurrency === 'CNY') return 1
     return currency?.quotaDisplayType === 'USD'
       ? 1
       : currency?.usdExchangeRate || 1
-  }, [currency?.quotaDisplayType, currency?.usdExchangeRate])
+  }, [
+    currency?.billingCurrency,
+    currency?.quotaDisplayType,
+    currency?.usdExchangeRate,
+  ])
   const {
     amount: paymentAmount,
     calculating,

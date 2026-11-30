@@ -40,6 +40,7 @@ import {
 import type { PricingCurrency } from '@/features/model-pricing/currency'
 import { useDebounce } from '@/hooks/use-debounce'
 import { useMediaQuery } from '@/hooks/use-media-query'
+import { getCurrencyLabel } from '@/lib/currency'
 
 import type { DifferencesMap, PricingSyncModels } from '../types'
 import type {
@@ -289,7 +290,7 @@ export function UpstreamRatioSyncTable(props: UpstreamRatioSyncTableProps) {
             {t('Show models with matching prices')}
           </label>
           <span className='text-muted-foreground text-xs sm:ml-auto'>
-            USD / {t('1M token')}
+            {getCurrencyLabel()} / {t('1M token')}
           </span>
         </div>
         {content}

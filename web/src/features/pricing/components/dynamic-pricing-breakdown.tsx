@@ -304,7 +304,11 @@ export function DynamicPricingBreakdown({
 
   const { symbol, rate } = useMemo(() => {
     if (currency.quotaDisplayType === 'CNY') {
-      return { symbol: '¥', rate: currency.usdExchangeRate || 7 }
+      // A CNY-billing site already quotes in CNY; only a non-CNY site that
+      // displays in CNY needs its USD rate.
+      const cnyRate =
+        currency.billingCurrency === 'CNY' ? 1 : currency.usdExchangeRate || 7
+      return { symbol: '¥', rate: cnyRate }
     }
     if (currency.quotaDisplayType === 'CUSTOM') {
       return {
