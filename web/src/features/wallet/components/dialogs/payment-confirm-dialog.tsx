@@ -30,10 +30,10 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatLocalCurrencyAmount } from '@/lib/currency'
+import { formatLocalCurrencyAmount, getBillingCurrencySymbol } from '@/lib/currency'
 
 import { DEFAULT_DISCOUNT_RATE } from '../../constants'
-import { formatCurrency, getPaymentIcon } from '../../lib'
+import { formatPaymentCurrency, getPaymentIcon } from '../../lib'
 import type { PaymentMethod } from '../../types'
 
 interface PaymentConfirmDialogProps {
@@ -47,6 +47,12 @@ interface PaymentConfirmDialogProps {
   processing: boolean
   discountRate?: number
   usdExchangeRate?: number
+  /**
+   * A CNY-billing site charges the displayed CNY amount directly, so the
+   * payment amount and the credited amount are the same number and the
+   * exchange-rate row would only repeat it.
+   */
+  hidePaymentAmount?: boolean
 }
 
 export function PaymentConfirmDialog({
@@ -60,8 +66,10 @@ export function PaymentConfirmDialog({
   processing,
   discountRate = DEFAULT_DISCOUNT_RATE,
   usdExchangeRate = 1,
+  hidePaymentAmount = false,
 }: PaymentConfirmDialogProps) {
   const { t } = useTranslation()
+  const currencySymbol = getBillingCurrencySymbol()
   const hasDiscount = discountRate > 0 && discountRate < 1 && paymentAmount > 0
   const originalAmount = hasDiscount ? paymentAmount / discountRate : 0
   const discountAmount = hasDiscount ? originalAmount - paymentAmount : 0
@@ -92,32 +100,34 @@ export function PaymentConfirmDialog({
             </span>
           </div>
 
-          <div className='flex items-center justify-between'>
-            <span className='text-muted-foreground text-sm'>
-              {t('You Pay')}
-            </span>
-            {calculating ? (
-              <Skeleton className='h-6 w-24' />
-            ) : (
-              <div className='flex items-baseline gap-2'>
-                <span className='text-2xl font-semibold'>
-                  {formatCurrency(paymentAmount)}
-                </span>
-                {hasDiscount && (
-                  <span className='text-muted-foreground text-sm line-through'>
-                    {formatCurrency(originalAmount)}
+          {!hidePaymentAmount && (
+            <div className='flex items-center justify-between'>
+              <span className='text-muted-foreground text-sm'>
+                {t('You Pay')}
+              </span>
+              {calculating ? (
+                <Skeleton className='h-6 w-24' />
+              ) : (
+                <div className='flex items-baseline gap-2'>
+                  <span className='text-2xl font-semibold'>
+                    {formatPaymentCurrency(paymentAmount, currencySymbol)}
                   </span>
-                )}
-              </div>
-            )}
-          </div>
+                  {hasDiscount && (
+                    <span className='text-muted-foreground text-sm line-through'>
+                      {formatPaymentCurrency(originalAmount, currencySymbol)}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {hasDiscount && !calculating && (
             <div className='bg-muted/50 rounded-lg p-3'>
               <div className='flex items-center justify-between text-sm'>
                 <span className='text-muted-foreground'>{t('You save')}</span>
                 <span className='font-semibold text-green-600'>
-                  {formatCurrency(discountAmount)}
+                  {formatPaymentCurrency(discountAmount, currencySymbol)}
                 </span>
               </div>
             </div>

@@ -295,6 +295,8 @@ it('refreshes memoized provider prices when the group or display currency change
       useSystemConfigStore.getState().setConfig({
         currency: {
           ...DEFAULT_CURRENCY_CONFIG,
+          // A USD-billing site that quotes prices in CNY converts at its rate.
+          billingCurrency: 'USD',
           quotaDisplayType: 'CNY',
           usdExchangeRate: 2,
         },

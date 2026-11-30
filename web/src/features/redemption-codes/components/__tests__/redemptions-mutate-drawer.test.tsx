@@ -58,6 +58,7 @@ type RenderedDrawer = {
   result: RenderResult
 }
 type CurrencyFixture = {
+  billingCurrency?: 'USD' | 'CNY'
   quotaDisplayType: 'USD' | 'CNY'
   usdExchangeRate: number
 }
@@ -118,6 +119,7 @@ async function renderDrawer(
   useSystemConfigStore.getState().setConfig({
     currency: {
       displayInCurrency: true,
+      billingCurrency: currency.billingCurrency ?? 'USD',
       quotaDisplayType: currency.quotaDisplayType,
       quotaPerUnit: 500000,
       usdExchangeRate: currency.usdExchangeRate,
@@ -195,6 +197,8 @@ describe('redemption drawer', () => {
     apiClient.get = async () => ({ data: { success: true, data: original } })
 
     await renderDrawer(original, {
+      // A USD-billing site that quotes prices in CNY converts at its rate.
+      billingCurrency: 'USD',
       quotaDisplayType: 'CNY',
       usdExchangeRate: 7.2,
     })

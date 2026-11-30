@@ -630,8 +630,32 @@ it('defaults to USD, remembers a currency choice and restores it when reopened',
   ).toHaveTextContent('Site currency (CNY)')
 })
 
-it('opens currency help by keyboard and restores focus after Escape', async () => {
+it('locks the pricing currency to CNY on a CNY-billing site', async () => {
+  useSystemConfigStore.getState().setConfig({
+    currency: {
+      ...DEFAULT_CURRENCY_CONFIG,
+      billingCurrency: 'CNY',
+      quotaDisplayType: 'CNY',
+      usdExchangeRate: 7,
+    },
+  })
   renderEditor()
+  expect(
+    screen.queryByRole('combobox', { name: 'Pricing currency' })
+  ).not.toBeInTheDocument()
+  expect(
+    screen.getByText(
+      'The site bills in CNY. Enter every price in CNY; no exchange rate is applied.'
+    )
+  ).toBeVisible()
+  // The site currency is used even though the stored preference is USD, and
+  // the exchange rate 7 is never applied to a CNY site's own prices.
+  expect(screen.getByRole('textbox', { name: 'Input price' })).not.toHaveValue(
+    '7'
+  )
+})
+
+it('opens currency help by keyboard and restores focus after Escape', async () => {  renderEditor()
   const user = userEvent.setup()
   const help = screen.getByRole('button', { name: 'About pricing currency' })
   help.focus()
@@ -733,11 +757,15 @@ it.each([0, -1, Infinity, Number.NaN, undefined])(
     useSystemConfigStore.getState().setConfig({
       currency: {
         ...DEFAULT_CURRENCY_CONFIG,
+        // A USD-billing site that quotes prices in CNY would need a rate.
+        billingCurrency: 'USD',
         quotaDisplayType: 'CNY',
         usdExchangeRate: rate as number,
       },
     })
     renderEditor()
+    // The USD fallback formats the stored ratio directly: ratio 1 shows as
+    // USD 2 and is never divided by the broken site rate.
     expect(screen.getByRole('textbox', { name: 'Input price' })).toHaveValue(
       '2'
     )

@@ -64,6 +64,20 @@ export function formatCurrency(amount: number | string): string {
 }
 
 /**
+ * Format a payment amount with the currency symbol shown to the user.
+ * Payment amounts are already in the site currency, so the symbol comes from
+ * the configured display currency rather than a hardcoded one.
+ */
+export function formatPaymentCurrency(
+  amount: number | string,
+  symbol: string
+): string {
+  const formatted = formatCurrency(amount)
+  if (formatted === '-') return formatted
+  return symbol ? `${symbol}${formatted}` : formatted
+}
+
+/**
  * Get discount label for display (e.g., "20% OFF")
  */
 export function getDiscountLabel(discount: number, t: TFunction): string {

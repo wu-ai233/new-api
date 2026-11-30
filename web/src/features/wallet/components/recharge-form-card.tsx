@@ -34,11 +34,12 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { getBillingCurrencySymbol } from '@/lib/currency'
 import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 import {
-  formatCurrency,
+  formatPaymentCurrency,
   getDiscountLabel,
   getPaymentIcon,
   getMinTopupAmount,
@@ -113,6 +114,7 @@ export function RechargeFormCard({
   enableWaffoPancakeTopup,
 }: RechargeFormCardProps) {
   const { t } = useTranslation()
+  const currencySymbol = getBillingCurrencySymbol()
   const [localAmount, setLocalAmount] = useState(topupAmount.toString())
 
   useEffect(() => {
@@ -271,8 +273,14 @@ export function RechargeFormCard({
                                 t={t}
                                 i18nKey='Pay {{amount}} <savings>• Save {{saved}}</savings>'
                                 values={{
-                                  amount: formatCurrency(actualPrice),
-                                  saved: formatCurrency(savedAmount),
+                                  amount: formatPaymentCurrency(
+                                    actualPrice,
+                                    currencySymbol
+                                  ),
+                                  saved: formatPaymentCurrency(
+                                    savedAmount,
+                                    currencySymbol
+                                  ),
                                 }}
                                 components={{
                                   savings: <span className='text-green-600' />,
@@ -280,7 +288,10 @@ export function RechargeFormCard({
                               />
                             ) : (
                               t('Pay {{amount}}', {
-                                amount: formatCurrency(actualPrice),
+                                amount: formatPaymentCurrency(
+                                  actualPrice,
+                                  currencySymbol
+                                ),
                               })
                             )}
                           </div>
@@ -316,7 +327,7 @@ export function RechargeFormCard({
                       <Skeleton className='h-5 w-16' />
                     ) : (
                       <span className='text-sm font-semibold'>
-                        {formatCurrency(paymentAmount)}
+                        {formatPaymentCurrency(paymentAmount, currencySymbol)}
                       </span>
                     )}
                   </div>

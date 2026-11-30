@@ -404,6 +404,8 @@ it('updates the header unit and converted amounts together when currency setting
     useSystemConfigStore.getState().setConfig({
       currency: {
         ...DEFAULT_CURRENCY_CONFIG,
+        // A USD-billing site that quotes prices in CNY converts at its rate.
+        billingCurrency: 'USD',
         quotaDisplayType: 'CNY',
         usdExchangeRate: 7,
       },
@@ -412,12 +414,11 @@ it('updates the header unit and converted amounts together when currency setting
   expect(
     screen.getByRole('columnheader', { name: 'Available Balance (¥)' })
   ).toBeInTheDocument()
-  expect(
-    within(screen.getAllByRole('cell')[0]).getByText('7')
-  ).toBeInTheDocument()
-  expect(
-    within(screen.getAllByRole('cell')[0]).getByText('14')
-  ).toBeInTheDocument()
+  const balance = screen.getByRole('button', {
+    name: 'Available Balance 7; Used amount 14',
+  })
+  expect(within(balance).getByText('7')).toBeInTheDocument()
+  expect(within(balance).getByText('14')).toBeInTheDocument()
   for (const cell of screen.getAllByRole('cell')) {
     expect(cell).not.toHaveTextContent('¥')
   }

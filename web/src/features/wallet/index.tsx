@@ -363,6 +363,7 @@ export function Wallet(props: WalletProps) {
         processing={processing || waffoProcessing || pancakeProcessing}
         discountRate={getDiscountRate()}
         usdExchangeRate={effectiveUsdExchangeRate}
+        hidePaymentAmount={currency?.billingCurrency === 'CNY'}
       />
 
       <TransferDialog
