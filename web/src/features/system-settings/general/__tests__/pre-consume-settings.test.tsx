@@ -29,6 +29,10 @@ import { useState } from 'react'
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
+import {
+  DEFAULT_CURRENCY_CONFIG,
+  useSystemConfigStore,
+} from '@/stores/system-config-store'
 
 import { SettingsPageProvider } from '../../components/settings-page-context'
 import { QuotaSettingsSection } from '../quota-settings-section'
@@ -77,6 +81,29 @@ async function renderSettings() {
 
 beforeEach(() => {
   vi.spyOn(api, 'put').mockResolvedValue({ data: { success: true } })
+  useSystemConfigStore.getState().setConfig({
+    currency: { ...DEFAULT_CURRENCY_CONFIG, quotaDisplayType: 'USD' },
+  })
+})
+
+test('labels the bypass threshold with the CNY unit when the site bills in CNY', async () => {
+  useSystemConfigStore.getState().setConfig({
+    currency: {
+      ...DEFAULT_CURRENCY_CONFIG,
+      quotaDisplayType: 'CNY',
+      billingCurrency: 'CNY',
+    },
+  })
+  await renderSettings()
+  const input = screen.getByRole('spinbutton', {
+    name: 'Wallet pre-consume bypass threshold (CNY)',
+  })
+  expect(input).toHaveValue(10)
+  expect(
+    screen.queryByRole('spinbutton', {
+      name: 'Wallet pre-consume bypass threshold (USD)',
+    })
+  ).not.toBeInTheDocument()
 })
 
 test.each(['0.5', '1.5', '2.5', '0.0001'])(

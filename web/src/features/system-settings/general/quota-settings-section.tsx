@@ -35,6 +35,7 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
+import { getCurrencyLabel } from '@/lib/currency'
 import { formatQuota } from '@/lib/format'
 
 import { FormDirtyIndicator } from '../components/form-dirty-indicator'
@@ -89,6 +90,7 @@ export function QuotaSettingsSection({
   complianceConfirmed = true,
 }: QuotaSettingsSectionProps) {
   const { t } = useTranslation()
+  const currencyLabel = getCurrencyLabel()
   const updateOption = useUpdateOption()
   const handleNumberChange =
     (onChange: (value: QuotaInputValue) => void) =>
@@ -172,7 +174,9 @@ export function QuotaSettingsSection({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>
-                    {t('Wallet pre-consume bypass threshold (USD)')}
+                    {t('Wallet pre-consume bypass threshold ({{currency}})', {
+                      currency: currencyLabel,
+                    })}
                   </FormLabel>
                   <FormControl>
                     <Input
