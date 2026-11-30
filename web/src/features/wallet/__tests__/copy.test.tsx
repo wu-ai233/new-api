@@ -81,11 +81,14 @@ it('translates billing history statuses and updates them when the language chang
 })
 
 it.each([
-  { priceRatio: 7.3, paid: '584', saved: '146', full: '146' },
-  { priceRatio: 0.000123, paid: '0.0098', saved: '0.0025', full: '0.0025' },
+  { quotaDisplayType: 'USD' as const, symbol: '$' },
+  { quotaDisplayType: 'CNY' as const, symbol: '¥' },
 ])(
-  'translates recharge presets and minimum amount without changing precision at price ratio $priceRatio',
-  async ({ priceRatio, paid, saved, full }) => {
+  'shows recharge presets as their own amount in $symbol without a pay line',
+  async ({ quotaDisplayType, symbol }) => {
+    useSystemConfigStore.getState().setConfig({
+      currency: { ...DEFAULT_CURRENCY_CONFIG, quotaDisplayType },
+    })
     render(
       <I18nextProvider i18n={i18n}>
         <RechargeFormCard
@@ -101,8 +104,7 @@ it.each([
           presetAmounts={[{ value: 100, discount: 0.8 }, { value: 20 }]}
           selectedPreset={null}
           topupAmount={1}
-          paymentAmount={priceRatio}
-          priceRatio={priceRatio}
+          paymentAmount={1}
           calculating={false}
           paymentLoading={null}
           redemptionCode=''
@@ -115,19 +117,17 @@ it.each([
         />
       </I18nextProvider>
     )
-    expect(screen.getByRole('button', { name: /^100 / })).toHaveTextContent(
-      `优惠 20%支付 $${paid} • 节省 $${saved}`
-    )
-    expect(screen.getByRole('button', { name: /^20 / })).toHaveTextContent(
-      `支付 $${full}`
-    )
+    const discounted = screen.getByRole('button', { name: /100/ })
+    expect(discounted).toHaveTextContent(`${symbol}100`)
+    expect(discounted).toHaveTextContent('优惠 20%')
+    expect(discounted).not.toHaveTextContent('支付')
+    expect(
+      screen.getByRole('button', { name: `${symbol}20` })
+    ).toHaveTextContent(`${symbol}20`)
     expect(screen.getByPlaceholderText('最低 1')).toBeVisible()
     await act(() => i18n.changeLanguage('en'))
-    expect(screen.getByRole('button', { name: /^100 / })).toHaveTextContent(
-      `20% OFFPay $${paid} • Save $${saved}`
-    )
-    expect(screen.getByRole('button', { name: /^20 / })).toHaveTextContent(
-      `Pay $${full}`
+    expect(screen.getByRole('button', { name: /100/ })).toHaveTextContent(
+      '20% OFF'
     )
     expect(screen.getByPlaceholderText('Minimum 1')).toBeVisible()
   }
