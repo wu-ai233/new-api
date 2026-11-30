@@ -95,7 +95,7 @@ it.each([
           topupInfo={{
             enable_online_topup: true,
             enable_stripe_topup: false,
-            pay_methods: [],
+            pay_methods: [{ type: 'stripe', name: 'Card', min_topup: 5 }],
             min_topup: 1,
             stripe_min_topup: 1,
             amount_options: [100, 20],
@@ -124,11 +124,15 @@ it.each([
     expect(
       screen.getByRole('button', { name: `${symbol}20` })
     ).toHaveTextContent(`${symbol}20`)
-    expect(screen.getByPlaceholderText('最低 1')).toBeVisible()
+    expect(screen.getByPlaceholderText(`最低 ${symbol}1`)).toBeVisible()
+    expect(screen.getByText(`最低充值金额：${symbol}5`)).toBeVisible()
     await act(() => i18n.changeLanguage('en'))
     expect(screen.getByRole('button', { name: /100/ })).toHaveTextContent(
       '20% OFF'
     )
-    expect(screen.getByPlaceholderText('Minimum 1')).toBeVisible()
+    expect(screen.getByPlaceholderText(`Minimum ${symbol}1`)).toBeVisible()
+    expect(
+      screen.getByText(`Minimum topup amount: ${symbol}5`)
+    ).toBeVisible()
   }
 )

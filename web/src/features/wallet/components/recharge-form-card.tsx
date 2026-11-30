@@ -275,7 +275,9 @@ export function RechargeFormCard({
                     value={localAmount}
                     onChange={(e) => handleAmountChange(e.target.value)}
                     min={minTopup}
-                    placeholder={t('Minimum {{amount}}', { amount: minTopup })}
+                    placeholder={t('Minimum {{amount}}', {
+                      amount: formatPaymentCurrency(minTopup, currencySymbol),
+                    })}
                     className='h-9 text-base sm:h-10 sm:text-lg'
                   />
                   <div className='bg-muted/30 flex min-h-9 items-center justify-between gap-2 rounded-md border px-3 lg:min-w-52'>
@@ -305,13 +307,19 @@ export function RechargeFormCard({
                         getMinTopupAmount(topupInfo)
                       )
                       const disabled = minTopup > topupAmount
+                      const minimumLabel = formatPaymentCurrency(
+                        minTopup,
+                        currencySymbol
+                      )
                       const disabledReason = disabled
                         ? t('Minimum topup amount: {{amount}}', {
-                            amount: minTopup,
+                            amount: minimumLabel,
                           })
                         : undefined
                       const disabledLabel = disabled
-                        ? `${t('Minimum:')} ${minTopup}`
+                        ? t('Minimum topup amount: {{amount}}', {
+                            amount: minimumLabel,
+                          })
                         : undefined
 
                       const button = (
@@ -388,13 +396,19 @@ export function RechargeFormCard({
                         const methodKey = `${method.payMethodType ?? 'unknown'}-${method.payMethodName ?? method.name}`
                         const waffoMin = waffoMinTopup || 0
                         const belowMin = waffoMin > topupAmount
+                        const waffoMinLabel = formatPaymentCurrency(
+                          waffoMin,
+                          currencySymbol
+                        )
                         const disabledReason = belowMin
                           ? t('Minimum topup amount: {{amount}}', {
-                              amount: waffoMin,
+                              amount: waffoMinLabel,
                             })
                           : undefined
                         const disabledLabel = belowMin
-                          ? `${t('Minimum:')} ${waffoMin}`
+                          ? t('Minimum topup amount: {{amount}}', {
+                              amount: waffoMinLabel,
+                            })
                           : undefined
 
                         let methodIcon = getPaymentIcon('waffo')
