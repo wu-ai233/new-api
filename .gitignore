@@ -44,3 +44,9 @@ relaykit/relayconvert/chat_responses_live_local_test.go
 service/openaicompat/chat_responses_live_local_test.go
 go.work
 go.work.sum
+
+# Local dependency cache, kept inside the project instead of the system cache.
+web/.bun-cache/
+
+# Deployment files with real credentials; never commit them.
+Server/
