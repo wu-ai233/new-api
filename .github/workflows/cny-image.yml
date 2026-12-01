@@ -1,9 +1,7 @@
 name: Build & push CNY image
 
+# Builds run on demand so a code push never starts an image build.
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 env:
