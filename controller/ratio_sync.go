@@ -29,8 +29,12 @@ import (
 )
 
 const (
-	defaultTimeoutSeconds       = 10
-	defaultEndpoint             = "/api/pricing"
+	defaultTimeoutSeconds = 10
+	defaultEndpoint       = "/api/pricing"
+	// New API exposes model prices through several routes. Callers that do not
+	// pin an endpoint get every route tried, so an upstream that disables its
+	// pricing plaza still contributes the routes that do answer.
+	ratioConfigEndpoint         = "/api/ratio_config"
 	maxConcurrentFetches        = 8
 	maxRatioConfigBytes         = 10 << 20 // 10MB
 	floatEpsilon                = 1e-9
@@ -228,9 +232,7 @@ func FetchUpstreamRatios(c *gin.Context) {
 	if len(req.Upstreams) > 0 {
 		for _, u := range req.Upstreams {
 			if strings.HasPrefix(u.BaseURL, "http") {
-				if u.Endpoint == "" {
-					u.Endpoint = defaultEndpoint
-				}
+				// An empty endpoint is kept so the probe step tries every route.
 				u.BaseURL = strings.TrimRight(u.BaseURL, "/")
 				upstreams = append(upstreams, u)
 			}
@@ -264,7 +266,6 @@ func FetchUpstreamRatios(c *gin.Context) {
 	}
 
 	var wg sync.WaitGroup
-	ch := make(chan upstreamResult, len(upstreams))
 
 	sem := make(chan struct{}, maxConcurrentFetches)
 
@@ -289,9 +290,31 @@ func FetchUpstreamRatios(c *gin.Context) {
 	}
 	client := &http.Client{Transport: transport}
 
-	for _, chn := range upstreams {
+	// An upstream with no pinned endpoint is probed on every known New API
+	// price route. Each route becomes its own result row so the administrator
+	// sees every dataset the upstream actually serves and can pick one.
+	type probe struct {
+		upstream dto.UpstreamDTO
+		label    string
+	}
+	var probes []probe
+	for _, up := range upstreams {
+		if up.Endpoint != "" {
+			probes = append(probes, probe{upstream: up})
+			continue
+		}
+		for _, endpoint := range []string{defaultEndpoint, ratioConfigEndpoint} {
+			candidate := up
+			candidate.Endpoint = endpoint
+			probes = append(probes, probe{upstream: candidate, label: endpoint})
+		}
+	}
+
+	ch := make(chan upstreamResult, len(probes))
+
+	for _, p := range probes {
 		wg.Add(1)
-		go func(chItem dto.UpstreamDTO) {
+		go func(chItem dto.UpstreamDTO, endpointLabel string) {
 			defer wg.Done()
 
 			sem <- struct{}{}
@@ -318,6 +341,9 @@ func FetchUpstreamRatios(c *gin.Context) {
 			uniqueName := chItem.Name
 			if chItem.ID != 0 {
 				uniqueName = fmt.Sprintf("%s(%d)", chItem.Name, chItem.ID)
+			}
+			if endpointLabel != "" {
+				uniqueName = fmt.Sprintf("%s %s", uniqueName, endpointLabel)
 			}
 
 			ctx, cancel := context.WithTimeout(c.Request.Context(), time.Duration(req.Timeout)*time.Second)
@@ -567,7 +593,7 @@ func FetchUpstreamRatios(c *gin.Context) {
 			}
 
 			ch <- upstreamResult{Name: uniqueName, Data: converted}
-		}(chn)
+		}(p.upstream, p.label)
 	}
 
 	wg.Wait()

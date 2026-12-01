@@ -49,6 +49,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { useModelPricing } from '@/features/model-pricing/api'
 import {
+  applyPriceSyncSelections,
   applyPricingDraft,
   PRICING_KEYS,
   pricingOptions,
@@ -81,6 +82,7 @@ import {
   TASK_PRICING_MODE_FILTER,
 } from './model-ratio-table-columns'
 import { PriceChangeCard } from './price-change-diff'
+import { ModelUpstreamPricingDialog } from './model-upstream-pricing-dialog'
 import { type ModelPricingIssue, useModelPricingIssues } from './pricing-issues'
 
 type ModelRatioVisualEditorProps = {
@@ -612,12 +614,35 @@ const ModelRatioVisualEditorComponent = forwardRef<
     [draftOptions, savedOptions, onChange, handleEdit, closeEditor]
   )
 
+  // One upstream lookup runs at a time; the dialog is bound to a single model
+  // row so applying a dataset only rewrites that model's draft entries.
+  const [upstreamFetchModel, setUpstreamFetchModel] = useState<string | null>(
+    null
+  )
+  const handleFetchUpstream = useCallback((model: ModelRow) => {
+    setUpstreamFetchModel(model.name)
+  }, [])
+
+  // Writes an upstream dataset into the draft, using the same snake_case →
+  // site pricing conversion the bulk sync applies.
+  const handleApplyUpstream = useCallback(
+    (name: string, values: Record<string, number | string>) => {
+      const merged = applyPriceSyncSelections(draftOptions, { [name]: values })
+      for (const key of PRICING_KEYS) {
+        if (merged[key] === draftOptions[key]) continue
+        onChange(key, merged[key])
+      }
+    },
+    [draftOptions, onChange]
+  )
+
   const columns = useMemo(
     () =>
       buildModelRatioColumns({
         onDelete: handleDelete,
         onRestore: handleRestore,
         onEdit: handleEdit,
+        onFetchUpstream: handleFetchUpstream,
         deleteDisabled: filterMode === 'unset',
         taskModelNames,
         pricingIssues,
@@ -627,6 +652,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
       handleEdit,
       handleDelete,
       handleRestore,
+      handleFetchUpstream,
       filterMode,
       t,
       taskModelNames,
@@ -977,6 +1003,19 @@ const ModelRatioVisualEditorComponent = forwardRef<
           isSaving={isSaving}
         />
       )}
+
+      <ModelUpstreamPricingDialog
+        open={upstreamFetchModel !== null}
+        onOpenChange={(open) => {
+          if (!open) setUpstreamFetchModel(null)
+        }}
+        modelName={upstreamFetchModel ?? ''}
+        onApply={(values) => {
+          if (upstreamFetchModel) {
+            handleApplyUpstream(upstreamFetchModel, values)
+          }
+        }}
+      />
     </div>
   )
 })

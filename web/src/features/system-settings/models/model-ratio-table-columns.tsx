@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import type { ColumnDef } from '@tanstack/react-table'
-import { Undo2 } from 'lucide-react'
+import { Download, Undo2 } from 'lucide-react'
 
 import { DataTableColumnHeader } from '@/components/data-table/core/column-header'
 import { StaticRowActions } from '@/components/data-table/static/static-row-actions'
@@ -52,6 +52,8 @@ type BuildModelRatioColumnsOptions = {
   /** Puts a pending deletion's saved price back into the draft. */
   onRestore: (name: string) => void
   onEdit: (model: ModelRow) => void
+  /** Opens the per-model upstream price lookup for one model row. */
+  onFetchUpstream: (model: ModelRow) => void
   deleteDisabled?: boolean
   taskModelNames?: Set<string>
   /** Task model prices the gateway reports a plugin cannot charge, by model. */
@@ -63,6 +65,7 @@ export function buildModelRatioColumns({
   onDelete,
   onRestore,
   onEdit,
+  onFetchUpstream,
   deleteDisabled,
   taskModelNames,
   pricingIssues,
@@ -250,17 +253,30 @@ export function buildModelRatioColumns({
           )
         }
         return (
-          <StaticRowActions
-            editLabel={t('Edit')}
-            deleteLabel={t('Delete')}
-            menuLabel={t('Open menu')}
-            onEdit={() => onEdit(row.original)}
-            // Only a saved price can be removed; an unpriced row has none.
-            onDelete={
-              row.original.saved ? () => onDelete(row.original.name) : undefined
-            }
-            deleteDisabled={deleteDisabled}
-          />
+          <div className='flex justify-end gap-1'>
+            <Button
+              variant='ghost'
+              size='icon-sm'
+              onClick={() => onFetchUpstream(row.original)}
+              aria-label={`${t('Fetch upstream pricing')}: ${row.original.name}`}
+              title={t('Fetch upstream pricing')}
+            >
+              <Download />
+            </Button>
+            <StaticRowActions
+              editLabel={t('Edit')}
+              deleteLabel={t('Delete')}
+              menuLabel={t('Open menu')}
+              onEdit={() => onEdit(row.original)}
+              // Only a saved price can be removed; an unpriced row has none.
+              onDelete={
+                row.original.saved
+                  ? () => onDelete(row.original.name)
+                  : undefined
+              }
+              deleteDisabled={deleteDisabled}
+            />
+          </div>
         )
       },
       enableHiding: false,

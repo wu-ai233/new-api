@@ -149,3 +149,48 @@ func TestPricingSyncCompleteSourcesAndArrayFormats(t *testing.T) {
 	assert.NotContains(t, response.Data.Prices, "sync-invalid-expression")
 	assert.NotContains(t, response.Data.Differences, "sync-already")
 }
+
+// An upstream with no pinned endpoint is probed on every price route, so an
+// administrator picking one model sees each dataset the upstream serves.
+func TestPricingSyncUnpinnedUpstreamTriesEveryRoute(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var data any
+		switch r.URL.Path {
+		case "/api/pricing":
+			data = []map[string]any{{"model_name": "probe-model", "model_ratio": 4}}
+		case "/api/ratio_config":
+			data = map[string]any{"model_ratio": map[string]float64{"probe-model": 4}}
+		default:
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		encoded, err := common.Marshal(map[string]any{"success": true, "data": data})
+		require.NoError(t, err)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(encoded)
+	}))
+	defer server.Close()
+
+	var response struct {
+		Success bool
+		Data    struct {
+			Prices map[string]struct {
+				Upstreams map[string]map[string]any
+			}
+		}
+	}
+	body := map[string]any{
+		"include_unchanged": true,
+		"upstreams": []map[string]any{
+			{"id": 3, "name": "Relay", "base_url": server.URL, "endpoint": ""},
+		},
+	}
+	recorder := modelManagementRequest(t, FetchUpstreamRatios, http.MethodPost, "/api/ratio_sync/fetch", body, &response)
+	require.True(t, response.Success, recorder.Body.String())
+
+	upstreams := response.Data.Prices["probe-model"].Upstreams
+	require.Contains(t, upstreams, "Relay(3) "+defaultEndpoint, "the pricing route is probed")
+	require.Contains(t, upstreams, "Relay(3) "+ratioConfigEndpoint, "the ratio configuration route is probed too")
+	assert.Equal(t, float64(4), upstreams["Relay(3) "+defaultEndpoint]["model_ratio"])
+	assert.Equal(t, float64(4), upstreams["Relay(3) "+ratioConfigEndpoint]["model_ratio"])
+}
