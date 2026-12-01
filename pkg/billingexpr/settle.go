@@ -6,17 +6,24 @@ import (
 	"github.com/QuantumNous/new-api/common"
 )
 
-// quotaConversion converts raw expression output to quota based on the
-// expression version. This is the central dispatch point for future versions
-// that may use a different conversion formula.
+// QuotaFromExprOutput converts raw expression output into quota. taskUsage
+// selects the task-usage contract, where the output is a price per declared
+// unit rather than a per-million-token price; quotaPerUnit is passed in
+// because a frozen snapshot may carry a different value than the live
+// setting. This is the single conversion used by every billing path, so a
+// change here applies to pre-consume, retries, task reservation and settle
+// alike.
+func QuotaFromExprOutput(exprOutput float64, taskUsage bool, quotaPerUnit float64) float64 {
+	if taskUsage {
+		return exprOutput * quotaPerUnit
+	}
+	// v1 token expressions: coefficients are prices per 1M tokens.
+	return exprOutput / 1_000_000 * quotaPerUnit
+}
+
+// quotaConversion applies QuotaFromExprOutput to a frozen snapshot.
 func quotaConversion(exprOutput float64, snap *BillingSnapshot) float64 {
-	if snap.TaskUsageBilling {
-		return exprOutput * snap.QuotaPerUnit
-	}
-	switch snap.ExprVersion {
-	default: // v1: coefficients are $/1M tokens prices
-		return exprOutput / 1_000_000 * snap.QuotaPerUnit
-	}
+	return QuotaFromExprOutput(exprOutput, snap.TaskUsageBilling, snap.QuotaPerUnit)
 }
 
 // ComputeTieredQuota runs the Expr from a frozen BillingSnapshot against

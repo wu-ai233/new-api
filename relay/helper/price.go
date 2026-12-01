@@ -366,8 +366,9 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billing
 			if billing_setting.GetBillingMode(taskBillingModel) != billing_setting.BillingModeTieredExpr {
 				taskBillingModel = endpoint.MappedModel
 			}
-			// Task expressions return USD; ordinary expressions return USD *
-			// 1M. Even a constant without u() cannot safely serve both contracts.
+			// Task expressions return a price per declared unit; ordinary
+			// expressions return a price per 1M tokens. Even a constant
+			// without u() cannot safely serve both contracts.
 			if taskBillingModel == billingModelName {
 				return hosttypes.PriceData{}, errors.New(i18n.T(c, i18n.MsgRelaySharedTaskPriceNeedsOverride, map[string]any{"Model": billingModelName, "Plugin": pluginKey}))
 			}
@@ -402,8 +403,8 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billing
 		return hosttypes.PriceData{}, fmt.Errorf("model %s tiered expr run failed: %w", billingModelName, err)
 	}
 
-	// Expression coefficients are $/1M tokens prices; convert to quota the same way per-call billing does.
-	quotaBeforeGroup := rawCost / 1_000_000 * common.QuotaPerUnit
+	// Expression coefficients are prices per 1M tokens; convert to quota the same way per-call billing does.
+	quotaBeforeGroup := billingexpr.QuotaFromExprOutput(rawCost, false, common.QuotaPerUnit)
 	// Scale the reservation, preserving the expression's context-length tier
 	// and leaving actual settlement and fixed request prices unchanged.
 	if trace.BillingUnit != billingexpr.BillingUnitRequest {
