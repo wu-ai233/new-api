@@ -69,6 +69,9 @@ func TestModelPriceHelperTieredUsesPreloadedRequestInput(t *testing.T) {
 	require.Equal(t, "stream", info.TieredBillingSnapshot.EstimatedTier)
 	require.Equal(t, billing_setting.BillingModeTieredExpr, info.TieredBillingSnapshot.BillingMode)
 	require.Equal(t, common.QuotaPerUnit, info.TieredBillingSnapshot.QuotaPerUnit)
+	// The snapshot records the currency its coefficients were authored in so
+	// settlement reads the price the same way the reservation did.
+	require.Equal(t, operation_setting.GetBillingCurrencyCode(), info.TieredBillingSnapshot.Currency)
 }
 
 func TestFixedPricePreConsumeAndRealtimeRejection(t *testing.T) {

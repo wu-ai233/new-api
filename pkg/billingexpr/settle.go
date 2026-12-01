@@ -13,6 +13,12 @@ import (
 // setting. This is the single conversion used by every billing path, so a
 // change here applies to pre-consume, retries, task reservation and settle
 // alike.
+//
+// The coefficients are read in the site billing currency and the quota is a
+// scaled amount of that same currency, so no exchange rate is applied here on
+// any site: on a CNY site the output is yuan and quotaPerUnit is the quota
+// that represents one yuan. Keeping the conversion currency-blind means a
+// site never mixes a dollar-authored price into yuan billing.
 func QuotaFromExprOutput(exprOutput float64, taskUsage bool, quotaPerUnit float64) float64 {
 	if taskUsage {
 		return exprOutput * quotaPerUnit
