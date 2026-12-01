@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { getKnownGroupLabelKey } from '@/lib/group-label'
 import { getRoleLabel } from '@/lib/roles'
 import type { AuthUser } from '@/stores/auth-store'
 
@@ -35,6 +36,7 @@ export function useUserDisplay(user: AuthUser | null | undefined) {
         secondaryText: '',
         initials: 'U',
         roleLabel: '',
+        groupLabel: '',
       }
     }
 
@@ -65,11 +67,17 @@ export function useUserDisplay(user: AuthUser | null | undefined) {
     // Get role label
     const roleLabel = getRoleLabel(user.role)
 
+    // A built-in group key has a translated label; a custom group keeps the
+    // name its administrator chose.
+    const groupLabelKey = getKnownGroupLabelKey(user.group)
+    const groupLabel = groupLabelKey ? t(groupLabelKey) : String(user.group ?? '')
+
     return {
       displayName,
       secondaryText,
       initials,
       roleLabel,
+      groupLabel,
     }
   }, [user, t])
 }
