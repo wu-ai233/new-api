@@ -27,6 +27,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { getCurrencyLabel } from '@/lib/currency'
 
 import { useUpdateOption } from '../hooks/use-update-option'
 
@@ -341,7 +342,9 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
             },
             {
               id: 'price',
-              header: t('Price ($/1K calls)'),
+              header: t('Price ({{currency}}/1K calls)', {
+                currency: getCurrencyLabel(),
+              }),
               className: 'w-[200px]',
               cell: (row) => {
                 const isInvalid = invalidRowIds.has(row.id)
@@ -353,7 +356,7 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
                       step={0.0001}
                       value={row.price}
                       aria-invalid={isInvalid}
-                      aria-label={`${t('Price ($/1K calls)')}: ${row.key || t('Tool identifier')}`}
+                      aria-label={`${t('Price ({{currency}}/1K calls)', { currency: getCurrencyLabel() })}: ${row.key || t('Tool identifier')}`}
                       onChange={(e) =>
                         updateRow(row.id, 'price', e.target.value)
                       }

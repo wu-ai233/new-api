@@ -50,6 +50,7 @@ import {
   pricingOptions,
 } from '@/features/model-pricing/pricing'
 import { useMediaQuery } from '@/hooks'
+import { getCurrencyLabel } from '@/lib/currency'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
@@ -111,7 +112,7 @@ const modelJsonFields: Array<{
     name: 'ModelPrice',
     labelKey: 'Model fixed pricing',
     descriptionKey:
-      'JSON map of model → USD cost per request. Takes precedence over ratio based billing.',
+      'JSON map of model → {{currency}} cost per request. Takes precedence over ratio based billing.',
   },
   {
     name: 'ModelRatio',
@@ -490,7 +491,9 @@ export const ModelRatioForm = memo(function ModelRatioForm({
                   form={form}
                   name={config.name}
                   label={t(config.labelKey)}
-                  description={t(config.descriptionKey)}
+                  description={t(config.descriptionKey, {
+                    currency: getCurrencyLabel(),
+                  })}
                 />
               ))}
             </div>

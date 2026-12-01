@@ -310,9 +310,10 @@ const PRESET_GROUPS: PresetGroup[] = [
 type RawExprEditorProps = {
   exprString: string
   onChange: (value: string) => void
+  currency: PricingCurrency
 }
 
-function RawExprEditor({ exprString, onChange }: RawExprEditorProps) {
+function RawExprEditor({ exprString, onChange, currency }: RawExprEditorProps) {
   const { t } = useTranslation()
   return (
     <div className='space-y-3'>
@@ -333,7 +334,8 @@ function RawExprEditor({ exprString, onChange }: RawExprEditorProps) {
           </div>
           <div>
             {t(
-              'Use tier(name, fixed(amount)) for a USD price per request. Group and request multipliers still apply.'
+              'Use tier(name, fixed(amount)) for a {{currency}} price per request. Group and request multipliers still apply.',
+              { currency: currency.label }
             )}
           </div>
         </AlertDescription>
@@ -1291,9 +1293,13 @@ export const TieredPricingEditor = memo(function TieredPricingEditor({
       </div>
 
       <p className='text-muted-foreground text-xs'>
-        {t(
-          'Raw expressions and presets use USD. Currency selection only converts visual price inputs and monetary previews.'
-        )}
+        {currency.label === 'CNY' && currency.exchangeRate === 1
+          ? t(
+              'Raw expressions and presets use CNY. Prices entered here are yuan and no exchange rate is applied.'
+            )
+          : t(
+              'Raw expressions and presets use USD. Currency selection only converts visual price inputs and monetary previews.'
+            )}
       </p>
       <PresetSection applyPreset={applyPreset} />
 
@@ -1309,7 +1315,11 @@ export const TieredPricingEditor = memo(function TieredPricingEditor({
           />
         )}
         {editorMode === 'raw' && (
-          <RawExprEditor exprString={rawExpr} onChange={handleRawChange} />
+          <RawExprEditor
+            exprString={rawExpr}
+            onChange={handleRawChange}
+            currency={currency}
+          />
         )}
         {invalidDraft && (
           <p role='alert' className='text-destructive text-sm'>

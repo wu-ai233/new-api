@@ -280,6 +280,11 @@ export const TaskUsagePricingEditor = memo(function TaskUsagePricingEditor(
   props: TaskUsagePricingEditorProps
 ) {
   const { t, i18n } = useTranslation()
+  // A CNY site prices directly in yuan, so an expression coefficient is the
+  // yuan amount itself and nothing is converted.
+  const pricingCurrency = props.currency ?? USD_PRICING_CURRENCY
+  const billsDirectlyInSiteCurrency =
+    pricingCurrency.label === 'CNY' && pricingCurrency.exchangeRate === 1
   const [editorMode, setEditorMode] = useState<EditorMode>(() =>
     props.billingExpr &&
     !tryParseTaskMatrixConfig(props.billingExpr, props.usageSchema)
@@ -472,10 +477,15 @@ export const TaskUsagePricingEditor = memo(function TaskUsagePricingEditor(
 
       <Alert>
         <AlertDescription className='text-xs'>
-          {t(
-            'Prices are in {{currency}}, with units shown below. Use USD when editing expressions directly.',
-            { currency: (props.currency ?? USD_PRICING_CURRENCY).label }
-          )}
+          {billsDirectlyInSiteCurrency
+            ? t(
+                'Prices are in {{currency}}, with units shown below. Expressions use the same currency, so no exchange rate is applied.',
+                { currency: pricingCurrency.label }
+              )
+            : t(
+                'Prices are in {{currency}}, with units shown below. Use USD when editing expressions directly.',
+                { currency: pricingCurrency.label }
+              )}
         </AlertDescription>
       </Alert>
 
