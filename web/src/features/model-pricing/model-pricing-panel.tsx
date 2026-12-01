@@ -35,6 +35,8 @@ import {
   ModelPricingEditorPanel,
   type ModelPricingEditorPanelHandle,
 } from '@/features/system-settings/models/model-pricing-sheet'
+import { ModelUpstreamPricingDialog } from '@/features/system-settings/models/model-upstream-pricing-dialog'
+import { safeJsonParse } from '@/features/system-settings/utils/json-parser'
 import { handleServerError } from '@/lib/handle-server-error'
 import { usePricingPreferencesStore } from '@/stores/pricing-preferences-store'
 import { useSystemConfigStore } from '@/stores/system-config-store'
@@ -49,7 +51,14 @@ import {
   getSitePricingCurrency,
   USD_PRICING_CURRENCY,
 } from './currency'
-import { modelPricingDisplay, pricingFromDraft, pricingRow } from './pricing'
+import {
+  applyPriceSyncSelections,
+  modelPricingDisplay,
+  PRICING_KEYS,
+  pricingFromDraft,
+  pricingRow,
+  type PricingOptions,
+} from './pricing'
 
 export function ModelPricingPanel(props: {
   modelName: string
@@ -65,6 +74,7 @@ export function ModelPricingPanel(props: {
   const save = useSaveModelPricing()
   const [entry, setEntry] = useState<ModelPricingEntry | null>(null)
   const [resetOpen, setResetOpen] = useState(false)
+  const [upstreamOpen, setUpstreamOpen] = useState(false)
   const editor = useRef<ModelPricingEditorPanelHandle>(null)
   const editData = useMemo(() => {
     if (!entry) return null
@@ -85,6 +95,44 @@ export function ModelPricingPanel(props: {
       setEntry(loaded)
     }
   }, [query.data, entry, props.modelName])
+
+  // Applying an upstream dataset rewrites the editor's source values, so the
+  // form shows the imported prices and the administrator still confirms with
+  // the normal save button.
+  const applyUpstream = (values: Record<string, number | string>) => {
+    if (!entry) return
+    // Encode the stored values back into option strings so the shared sync
+    // conversion can merge the dataset the same way the bulk sync page does.
+    const options = Object.fromEntries(
+      PRICING_KEYS.map((key) => [
+        key,
+        JSON.stringify(
+          key in entry.configured
+            ? { [entry.model_name]: entry.configured[key] }
+            : {}
+        ),
+      ])
+    ) as PricingOptions
+    const merged = applyPriceSyncSelections(options, {
+      [entry.model_name]: values,
+    })
+    const nextConfigured: Record<string, number | string> = {}
+    for (const key of PRICING_KEYS) {
+      if (key === 'billing_setting.plugin_billing_expr') continue
+      const parsed = safeJsonParse<Record<string, unknown>>(merged[key], {
+        fallback: {},
+        silent: true,
+      })
+      if (Object.hasOwn(parsed, entry.model_name)) {
+        nextConfigured[key] = parsed[entry.model_name] as number | string
+      }
+    }
+    setEntry({
+      ...entry,
+      configured: nextConfigured,
+      effective: { ...entry.effective, ...nextConfigured },
+    })
+  }
 
   const persist = async (reset = false) => {
     if (!entry) return
@@ -178,14 +226,24 @@ export function ModelPricingPanel(props: {
                     : t('Using built-in or default pricing')}
                 </p>
               </div>
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={() => setResetOpen(true)}
-                disabled={save.isPending}
-              >
-                {t('Restore default pricing')}
-              </Button>
+              <div className='flex items-center gap-2'>
+                <Button
+                  variant='outline'
+                  size='sm'
+                  onClick={() => setUpstreamOpen(true)}
+                  disabled={save.isPending}
+                >
+                  {t('Fetch upstream pricing')}
+                </Button>
+                <Button
+                  variant='outline'
+                  size='sm'
+                  onClick={() => setResetOpen(true)}
+                  disabled={save.isPending}
+                >
+                  {t('Restore default pricing')}
+                </Button>
+              </div>
             </div>
             <section
               aria-label={t('Current Billing')}
@@ -265,6 +323,12 @@ export function ModelPricingPanel(props: {
         confirmText={t('Restore defaults')}
         isLoading={save.isPending}
         handleConfirm={() => void persist(true)}
+      />
+      <ModelUpstreamPricingDialog
+        open={upstreamOpen}
+        onOpenChange={setUpstreamOpen}
+        modelName={props.modelName}
+        onApply={applyUpstream}
       />
     </div>
   )

@@ -1,0 +1,156 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+
+import { api } from '@/lib/api'
+import { useAuthStore } from '@/stores/auth-store'
+import { ROLE } from '@/lib/roles'
+
+import { ModelPricingPanel } from '../model-pricing-panel'
+
+const clients: QueryClient[] = []
+
+const pricingEnvelope = {
+  success: true,
+  data: {
+    entries: [
+      {
+        model_name: 'deepseek-v4',
+        version: 'v1',
+        configured: {},
+        effective: {},
+      },
+    ],
+    options: {},
+    empty_version: 'empty',
+  },
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  useAuthStore.setState({
+    auth: {
+      ...useAuthStore.getState().auth,
+      user: { id: 1, username: 'admin', role: ROLE.SUPER_ADMIN, group: '' },
+    },
+  })
+  vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+    if (url === '/api/option/model_pricing') {
+      return { data: pricingEnvelope }
+    }
+    if (url === '/api/ratio_sync/channels') {
+      return {
+        data: {
+          success: true,
+          message: '',
+          data: [
+            { id: 7, name: 'relay', base_url: 'https://relay', endpoint: '' },
+          ],
+        },
+      }
+    }
+    return { data: { success: true, data: [] } }
+  })
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  clients.splice(0).forEach((client) => client.clear())
+  localStorage.clear()
+})
+
+function renderPanel() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
+  clients.push(client)
+  return render(
+    <QueryClientProvider client={client}>
+      <ModelPricingPanel modelName='deepseek-v4' />
+    </QueryClientProvider>
+  )
+}
+
+it('writes the chosen upstream dataset into the editor and saves it', async () => {
+  const post = vi.spyOn(api, 'post').mockImplementation(async (url: string) => {
+    if (url === '/api/ratio_sync/channels') {
+      return {
+        data: {
+          success: true,
+          message: '',
+          data: [
+            { id: 7, name: 'relay', base_url: 'https://relay', endpoint: '' },
+          ],
+        },
+      }
+    }
+    if (url === '/api/ratio_sync/fetch') {
+      return {
+        data: {
+          success: true,
+          message: '',
+          data: {
+            differences: {},
+            prices: {
+              'deepseek-v4': {
+                current: {},
+                upstreams: { 'relay /api/pricing': { model_price: 3.5 } },
+              },
+            },
+            test_results: [
+              { name: 'relay /api/pricing', status: 'success' },
+            ],
+          },
+        },
+      }
+    }
+    return { data: { success: true, data: {} } }
+  })
+  const patch = vi
+    .spyOn(api, 'patch')
+    .mockResolvedValue({ data: { success: true } })
+  const user = userEvent.setup()
+  renderPanel()
+
+  await user.click(
+    await screen.findByRole('button', { name: 'Fetch upstream pricing' })
+  )
+  await user.click(screen.getByRole('button', { name: 'Fetch' }))
+  await screen.findByText('relay /api/pricing')
+  await user.click(
+    screen.getByRole('button', { name: 'Apply selected pricing' })
+  )
+
+  // The imported fixed price now fills the editor, so the administrator can
+  // save it through the normal path.
+  await waitFor(() =>
+    expect(screen.getByPlaceholderText('0.01')).toHaveValue('3.5')
+  )
+  await user.click(screen.getByRole('button', { name: 'Save model prices' }))
+
+  await waitFor(() => expect(patch).toHaveBeenCalled())
+  const payload = patch.mock.calls[0][1] as {
+    changes: { pricing: Record<string, unknown> }[]
+  }
+  expect(payload.changes[0].pricing.ModelPrice).toBe(3.5)
+  expect(post).toHaveBeenCalled()
+})
