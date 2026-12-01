@@ -83,9 +83,9 @@ func formatWaffoAmount(amount float64, currency string) string {
 	return fmt.Sprintf("%.2f", amount)
 }
 
-// getWaffoPayMoney converts the user-facing amount to USD for Waffo payment.
-// Waffo only accepts USD, so this function handles the conversion from different
-// display types (USD/CNY/TOKENS) to the actual USD amount to charge.
+// getWaffoPayMoney 按站点计价币种算出用户实付金额：
+// 展示类型为 TOKENS 时先把 tokens 换成金额，再乘充值的单价倍率、分组倍率与折扣。
+// 不做 USD 换算，人民币站点上金额本身就是元，交由 WaffoCurrency 决定收款币种。
 func getWaffoPayMoney(amount float64, group string) float64 {
 	originalAmount := amount
 	if operation_setting.GetQuotaDisplayType() == operation_setting.QuotaDisplayTypeTokens {

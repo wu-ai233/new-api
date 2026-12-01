@@ -30,6 +30,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
+import { getCurrencyLabel } from '@/lib/currency'
 
 import { SettingsSwitchField } from '../components/settings-form-layout'
 
@@ -264,7 +265,9 @@ export function WaffoSettingsSection({
             <Input value={values.WaffoCurrency} disabled />
           </div>
           <div className='grid gap-1.5'>
-            <Label>{t('Unit price (USD)')}</Label>
+            <Label>
+              {t('Unit price ({{currency}})', { currency: getCurrencyLabel() })}
+            </Label>
             <Input
               type='number'
               step={0.1}
