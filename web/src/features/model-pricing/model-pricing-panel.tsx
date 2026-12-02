@@ -30,13 +30,18 @@ import { isDynamicPricingModel } from '@/features/pricing/lib/dynamic-price'
 import {
   buildPreviewRows,
   createInitialLaneState,
+  formatEditableAmount,
+  type ImportedLaneBase,
+  type LaneKey,
 } from '@/features/system-settings/models/model-pricing-core'
 import {
   ModelPricingEditorPanel,
   type ModelPricingEditorPanelHandle,
 } from '@/features/system-settings/models/model-pricing-sheet'
-import { ModelUpstreamPricingDialog } from '@/features/system-settings/models/model-upstream-pricing-dialog'
+import { getSitePricingCurrency } from '@/features/model-pricing/currency'
+import { formatPricingNumber } from '@/features/system-settings/models/pricing-format'
 import { safeJsonParse } from '@/features/system-settings/utils/json-parser'
+import { ModelUpstreamPricingDialog } from '@/features/system-settings/models/model-upstream-pricing-dialog'
 import { handleServerError } from '@/lib/handle-server-error'
 import { usePricingPreferencesStore } from '@/stores/pricing-preferences-store'
 import { useSystemConfigStore } from '@/stores/system-config-store'
@@ -48,7 +53,6 @@ import {
   type ModelPricingEntry,
 } from './api'
 import {
-  getSitePricingCurrency,
   USD_PRICING_CURRENCY,
 } from './currency'
 import {
@@ -59,6 +63,49 @@ import {
   pricingRow,
   type PricingOptions,
 } from './pricing'
+
+/** Reads an upstream dataset as base prices for the editor. Upstream amounts
+ *  share the source's currency, so they are used directly instead of being
+ *  re-derived from the locally stored ratios. */
+function importedLaneBaseFromSyncValues(
+  values: Record<string, number | string>
+): ImportedLaneBase {
+  const amount = (field: string): string => {
+    const value = values[field]
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return formatPricingNumber(value)
+    }
+    if (typeof value === 'string') return formatEditableAmount(value)
+    return ''
+  }
+  const input = typeof values.model_ratio === 'number' ? values.model_ratio : null
+  const ratioLane = (field: string): string => {
+    const ratio = values[field]
+    if (input === null || typeof ratio !== 'number') return ''
+    return formatPricingNumber(input * ratio)
+  }
+  const promptPrice = amount('model_ratio')
+  const prices: Record<LaneKey, string> = {
+    completion: ratioLane('completion_ratio'),
+    cache: ratioLane('cache_ratio'),
+    createCache: ratioLane('create_cache_ratio'),
+    image: ratioLane('image_ratio'),
+    audioInput: ratioLane('audio_ratio'),
+    audioOutput: ratioLane('audio_completion_ratio'),
+  }
+  return {
+    promptPrice,
+    prices,
+    enabled: {
+      completion: Boolean(prices.completion),
+      cache: Boolean(prices.cache),
+      createCache: Boolean(prices.createCache),
+      image: Boolean(prices.image),
+      audioInput: Boolean(prices.audioInput),
+      audioOutput: Boolean(prices.audioOutput),
+    },
+  }
+}
 
 export function ModelPricingPanel(props: {
   modelName: string
@@ -75,6 +122,7 @@ export function ModelPricingPanel(props: {
   const [entry, setEntry] = useState<ModelPricingEntry | null>(null)
   const [resetOpen, setResetOpen] = useState(false)
   const [upstreamOpen, setUpstreamOpen] = useState(false)
+  const [importedBase, setImportedBase] = useState<ImportedLaneBase | null>(null)
   const editor = useRef<ModelPricingEditorPanelHandle>(null)
   const editData = useMemo(() => {
     if (!entry) return null
@@ -127,6 +175,10 @@ export function ModelPricingPanel(props: {
         nextConfigured[key] = parsed[entry.model_name] as number | string
       }
     }
+    // The imported amounts become the editor's base prices. Otherwise the
+    // form would re-derive them from the local base ratio and the imported
+    // numbers would never show up for editing.
+    setImportedBase(importedLaneBaseFromSyncValues(values))
     setEntry({
       ...entry,
       configured: nextConfigured,
@@ -210,6 +262,7 @@ export function ModelPricingPanel(props: {
         embedded
         ref={editor}
         editData={editData}
+        importedBase={importedBase}
         usageSchema={entry.usage_schema}
         pluginVariants={entry.plugin_variants}
         onDirtyChange={props.onDirtyChange}

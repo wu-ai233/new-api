@@ -33,7 +33,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import {
+  getSitePricingCurrency,
+  type PricingCurrency,
+} from '@/features/model-pricing/currency'
 import { createServerError } from '@/lib/server-error-message'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { fetchUpstreamRatios, getUpstreamChannels } from '../api'
 import type {
@@ -46,6 +51,12 @@ import {
   getSyncPriceLines,
 } from './upstream-ratio-sync-helpers'
 
+// The editor stores plain numbers, so a source amount that would be rounded
+// for display is shown exactly as it will be applied.
+function formatEditorAmount(value: number): string {
+  return String(value)
+}
+
 type ModelUpstreamPricingDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -57,6 +68,10 @@ export function ModelUpstreamPricingDialog(
   props: ModelUpstreamPricingDialogProps
 ) {
   const { t } = useTranslation()
+  // Upstream amounts are shown in the currency this site bills in, the same
+  // amounts the editor will hold after the dataset is applied.
+  const currencyConfig = useSystemConfigStore((state) => state.config.currency)
+  const dialogCurrency = getSitePricingCurrency(currencyConfig) ?? undefined
 
   const channelsQuery = useQuery({
     queryKey: ['ratio-sync', 'channels'],
@@ -220,6 +235,7 @@ export function ModelUpstreamPricingDialog(
                 <SourcePriceLines
                   values={modelPricing.upstreams[item]}
                   t={t}
+                  currency={dialogCurrency}
                 />
               </label>
             </div>
@@ -258,13 +274,14 @@ function useDialogChannelSelection(open: boolean, channels: UpstreamChannel[]) {
 function SourcePriceLines(props: {
   values: PricingSyncValues
   t: (key: string, options?: Record<string, unknown>) => string
+  currency?: PricingCurrency
 }) {
   const expression =
     typeof props.values.billing_expr === 'string'
       ? props.values.billing_expr
       : ''
   const expressionPricing = expression
-    ? getSyncExpressionPricing(expression, props.t)
+    ? getSyncExpressionPricing(expression, props.t, props.currency)
     : null
 
   if (expressionPricing) {
@@ -287,7 +304,12 @@ function SourcePriceLines(props: {
     )
   }
 
-  const lines = getSyncPriceLines(props.values, props.t)
+  const lines = getSyncPriceLines(
+    props.values,
+    props.t,
+    props.currency,
+    formatEditorAmount
+  )
   if (!lines.length) {
     return (
       <span className='text-muted-foreground text-xs'>

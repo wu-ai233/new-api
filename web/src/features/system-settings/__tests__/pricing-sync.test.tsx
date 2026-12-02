@@ -35,6 +35,7 @@ import {
   applyPriceSyncSelections,
   pricingValuesByModel,
 } from '@/features/model-pricing/pricing'
+import { USD_PRICING_CURRENCY } from '@/features/model-pricing/currency'
 import { api } from '@/lib/api'
 import {
   DEFAULT_CURRENCY_CONFIG,
@@ -136,7 +137,9 @@ describe('pricing synchronization', () => {
           audio_completion_ratio: 4,
           image_ratio: 0,
         },
-        (key) => key
+        (key) => key,
+        USD_PRICING_CURRENCY,
+        (value) => `$${value}`
       )
     ).toEqual([
       { label: 'Input', value: '$4' },
@@ -1124,9 +1127,9 @@ it('uses the custom currency rate and blocks an invalid rate after a conversion 
 it('shows a positive converted price below display precision without labeling it free', () => {
   const adjusted = adjustSyncPrice({ model_price: 1e-10 }, 'divide', 1e7)
   expect(adjusted.values).toBeDefined()
-  expect(getSyncPriceLines(adjusted.values ?? {}, (key) => key)).toEqual([
-    { label: 'Per-request', value: '$1e-17' },
-  ])
+  expect(
+    getSyncPriceLines(adjusted.values ?? {}, (key) => key, undefined, (value) => `$${value}`)
+  ).toEqual([{ label: 'Per-request', value: '$1e-17' }])
 })
 
 it('adjusts a price from its source cell without expanding the model column or requiring prior selection', async () => {

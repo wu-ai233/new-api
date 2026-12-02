@@ -154,3 +154,69 @@ it('writes the chosen upstream dataset into the editor and saves it', async () =
   expect(payload.changes[0].pricing.ModelPrice).toBe(3.5)
   expect(post).toHaveBeenCalled()
 })
+
+it('keeps an imported upstream ratio editable as a concrete base price', async () => {
+  vi.spyOn(api, 'post').mockImplementation(async (url: string) => {
+    if (url !== '/api/ratio_sync/fetch') {
+      return { data: { success: true, data: {} } }
+    }
+    return {
+      data: {
+        success: true,
+        message: '',
+        data: {
+          differences: {},
+          prices: {
+            'deepseek-v4': {
+              current: {},
+              upstreams: {
+                'relay /api/ratio_config': {
+                  model_ratio: 1.5,
+                  completion_ratio: 2,
+                  cache_ratio: 0.5,
+                },
+              },
+            },
+          },
+          test_results: [
+            { name: 'relay /api/ratio_config', status: 'success' },
+          ],
+        },
+      },
+    }
+  })
+  const patch = vi
+    .spyOn(api, 'patch')
+    .mockResolvedValue({ data: { success: true } })
+  const user = userEvent.setup()
+  renderPanel()
+
+  await user.click(
+    await screen.findByRole('button', { name: 'Fetch upstream pricing' })
+  )
+  await user.click(screen.getByRole('button', { name: 'Fetch' }))
+  await screen.findByText('relay /api/ratio_config')
+  await user.click(
+    screen.getByRole('button', { name: 'Apply selected pricing' })
+  )
+
+  expect(await screen.findByLabelText('Input price')).toBeVisible()
+  expect(screen.getByLabelText('Input price')).toHaveValue('1.5')
+  const completionFields = screen.getAllByLabelText('Completion price')
+  expect(
+    completionFields.some((field) => (field as HTMLInputElement).value === '3')
+  ).toBe(true)
+
+  // Editing the imported price is a normal form change, and saving applies the
+  // edited amount rather than the raw upstream ratio.
+  const input = screen.getByLabelText('Input price')
+  await user.clear(input)
+  await user.type(input, '2.25')
+  await user.click(screen.getByRole('button', { name: 'Save model prices' }))
+
+  await waitFor(() => expect(patch).toHaveBeenCalled())
+  const payload = patch.mock.calls[0][1] as {
+    changes: { pricing: Record<string, unknown> }[]
+  }
+  expect(payload.changes[0].pricing.ModelRatio).toBeCloseTo(1.125)
+})

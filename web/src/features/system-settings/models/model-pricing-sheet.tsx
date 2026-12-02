@@ -103,6 +103,7 @@ import {
   ratioFieldByLane,
   toNumberOrNull,
   usesTaskModelPricing,
+  type ImportedLaneBase,
   type LaneKey,
   type ModelPricingFormValues,
   type ModelRatioData,
@@ -120,6 +121,9 @@ type ModelPricingSheetProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   editData?: ModelRatioData | null
+  /** Upstream amounts to show as the editor's base prices instead of deriving
+   *  them from the stored ratios. */
+  importedBase?: ImportedLaneBase | null
   onSave?: () => void | Promise<void>
   isSaving?: boolean
   usageSchema?: BillingUsageSchema
@@ -150,6 +154,7 @@ export const ModelPricingSheet = forwardRef<
     open,
     onOpenChange,
     editData,
+    importedBase,
     onSave,
     isSaving,
     usageSchema,
@@ -176,6 +181,7 @@ export const ModelPricingSheet = forwardRef<
         <ModelPricingEditorPanel
           ref={ref}
           editData={editData}
+          importedBase={importedBase}
           usageSchema={usageSchema}
           pluginVariants={pluginVariants}
           onDirtyChange={onDirtyChange}
@@ -195,6 +201,7 @@ export const ModelPricingEditorPanel = forwardRef<
 >(function ModelPricingEditorPanel(
   {
     editData,
+    importedBase,
     className,
     onSave,
     isSaving,
@@ -366,7 +373,7 @@ export const ModelPricingEditorPanel = forwardRef<
     setOrdinaryPricingModel(null)
     setWasConverted(false)
     setConversionPreview(null)
-    const nextLaneState = createInitialLaneState(editData)
+    const nextLaneState = createInitialLaneState(editData, importedBase)
 
     if (editData) {
       form.reset({
@@ -405,7 +412,7 @@ export const ModelPricingEditorPanel = forwardRef<
     setLaneEnabled(nextLaneState.enabled)
     setEditorReloadToken((token) => token + 1)
     autoSwitchedForRef.current = null
-  }, [editData, form, initialPricingMode, initialBillingExpr])
+  }, [editData, importedBase, form, initialPricingMode, initialBillingExpr])
 
   useEffect(() => {
     if (!editData) return

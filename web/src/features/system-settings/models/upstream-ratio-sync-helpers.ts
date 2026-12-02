@@ -115,13 +115,16 @@ function formatSyncPriceAmount(
 export function getSyncPriceLines(
   values: PricingSyncValues,
   t: (key: string) => string,
-  currency = USD_PRICING_CURRENCY
+  // Amounts are formatted in the site currency by default; a site billing in
+  // CNY shows the upstream prices as they will be billed.
+  currency = USD_PRICING_CURRENCY,
+  formatAmount = formatSyncPriceAmount
 ): Array<{ label: string; value: string }> {
   if (getSyncPriceKind(values) === 'request') {
     return [
       {
         label: t('Per-request'),
-        value: formatSyncPriceAmount(Number(values.model_price), currency),
+        value: formatAmount(Number(values.model_price), currency),
       },
     ]
   }
@@ -131,7 +134,7 @@ export function getSyncPriceLines(
   const lines = [
     {
       label: t('Input'),
-      value: formattedInput ? formatSyncPriceAmount(input, currency) : '—',
+      value: formattedInput ? formatAmount(input, currency) : '—',
     },
   ]
   const multipliers = [
@@ -156,7 +159,7 @@ export function getSyncPriceLines(
     const formatted = formatPricingNumber(price)
     lines.push({
       label,
-      value: formatted ? formatSyncPriceAmount(price, currency) : '—',
+      value: formatted ? formatAmount(price, currency) : '—',
     })
   }
   return lines

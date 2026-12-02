@@ -124,6 +124,13 @@ export type PreviewRow = {
   multiline?: boolean
 }
 
+/** Upstream amounts for an imported price, used verbatim as base prices. */
+export type ImportedLaneBase = {
+  promptPrice: string
+  prices: Record<LaneKey, string>
+  enabled: Record<LaneKey, boolean>
+}
+
 export const EMPTY_LANE_PRICES: Record<LaneKey, string> = {
   completion: '',
   cache: '',
@@ -207,6 +214,18 @@ export function toNumberOrNull(value: unknown): number | null {
   return Number.isFinite(num) ? num : null
 }
 
+/** A usable amount for the editor: plain numbers are kept as typed, anything
+ *  else is cleared. */
+function toEditableAmount(value: string): string {
+  const trimmed = value.trim()
+  if (!trimmed) return ''
+  return /^\d*\.?\d+$/.test(trimmed) ? trimmed : ''
+}
+
+export function formatEditableAmount(value: string): string {
+  return toEditableAmount(value)
+}
+
 function ratioToBasePrice(ratio: unknown): string {
   const num = toNumberOrNull(ratio)
   if (num === null) return ''
@@ -224,12 +243,27 @@ function deriveLanePrice(
   return formatPricingNumber(ratioNumber * denominatorNumber)
 }
 
-export function createInitialLaneState(data?: ModelRatioData | null) {
+export function createInitialLaneState(
+  data?: ModelRatioData | null,
+  imported?: ImportedLaneBase | null
+) {
   if (!data) {
     return {
       promptPrice: '',
       prices: { ...EMPTY_LANE_PRICES },
       enabled: { ...EMPTY_LANE_ENABLED },
+    }
+  }
+
+  // Upstream ratios are relative to the upstream input price, so an import
+  // cannot be read with the local base. Keep the upstream amounts literal:
+  // the form then shows exactly what the source charged and every lane stays
+  // editable instead of being lost on the next render.
+  if (imported) {
+    return {
+      promptPrice: imported.promptPrice,
+      prices: { ...EMPTY_LANE_PRICES, ...imported.prices },
+      enabled: { ...EMPTY_LANE_ENABLED, ...imported.enabled },
     }
   }
 
