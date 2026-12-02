@@ -16,11 +16,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { Palette } from 'lucide-react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+
 import { ConfigDrawer } from '@/components/config-drawer'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { NotificationPopover } from '@/components/notification-popover'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
+import { Button } from '@/components/ui/button'
 import { SystemUpdateAction } from '@/features/system-update/system-update-action'
 import { useNotifications } from '@/hooks/use-notifications'
 import { useTopNavLinks } from '@/hooks/use-top-nav-links'
@@ -104,12 +109,14 @@ export function AppHeader({
   showConfigDrawer = true,
   showProfileDropdown = true,
 }: AppHeaderProps) {
+  const { t } = useTranslation()
   // Prioritize dynamically generated links from backend
   const dynamicLinks = useTopNavLinks()
   const links = dynamicLinks.length > 0 ? dynamicLinks : navLinks
 
   // Notifications hook
   const notifications = useNotifications()
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   return (
     <Header>
@@ -134,6 +141,7 @@ export function AppHeader({
           )}
           {showNotifications && (
             <NotificationPopover
+              className={showConfigDrawer ? 'max-sm:hidden' : undefined}
               open={notifications.popoverOpen}
               onOpenChange={notifications.setPopoverOpen}
               unreadCount={notifications.unreadCount}
@@ -145,7 +153,24 @@ export function AppHeader({
             />
           )}
           <LanguageSwitcher />
-          {showConfigDrawer && <ConfigDrawer />}
+          {showConfigDrawer && (
+            <ConfigDrawer open={settingsOpen} onOpenChange={setSettingsOpen} />
+          )}
+          {/* Below the tablet breakpoint the header is too narrow for every
+              action, so the drawer stands in for itself and the notifications. */}
+          {showConfigDrawer && (
+            <Button
+              type='button'
+              size='icon'
+              variant='ghost'
+              className='sm:hidden'
+              aria-label={t('Open theme settings')}
+              aria-describedby='config-drawer-description'
+              onClick={() => setSettingsOpen(true)}
+            >
+              <Palette className='size-[1.2rem]' aria-hidden='true' />
+            </Button>
+          )}
           {showProfileDropdown && <ProfileDropdown />}
         </div>
       )}

@@ -67,7 +67,13 @@ import { useSidebar } from './ui/sidebar'
 
 const Item = RadioPrimitive.Root
 
-export function ConfigDrawer() {
+export function ConfigDrawer(
+  props: {
+    /** Controlled open state, for a trigger rendered outside the drawer. */
+    open?: boolean
+    onOpenChange?: (open: boolean) => void
+  } = {}
+) {
   const { t } = useTranslation()
   const { setOpen } = useSidebar()
   const { resetDir } = useDirection()
@@ -84,7 +90,7 @@ export function ConfigDrawer() {
   }
 
   return (
-    <Sheet>
+    <Sheet open={props.open} onOpenChange={props.onOpenChange}>
       <SheetTrigger
         render={
           <Button

@@ -1,0 +1,170 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { ReactNode } from 'react'
+import { describe, expect, it, vi } from 'vitest'
+
+const translate = vi.hoisted(() => vi.fn((key: string) => key))
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: translate }),
+}))
+
+vi.mock('@/components/language-switcher', () => ({
+  LanguageSwitcher: () => <button type='button'>language</button>,
+}))
+
+vi.mock('@/components/notification-popover', () => ({
+  NotificationPopover: (props: { className?: string }) => (
+    <button type='button' className={props.className}>
+      notifications
+    </button>
+  ),
+}))
+
+vi.mock('@/components/profile-dropdown', () => ({
+  ProfileDropdown: () => <button type='button'>profile</button>,
+}))
+
+vi.mock('@/components/search', () => ({
+  Search: () => <button type='button'>search</button>,
+}))
+
+vi.mock('@/components/layout/components/system-brand', () => ({
+  SystemBrand: () => null,
+}))
+
+vi.mock('@/components/layout/components/top-nav', () => ({
+  TopNav: () => null,
+}))
+
+vi.mock('@/features/system-update/system-update-action', () => ({
+  SystemUpdateAction: () => null,
+}))
+
+vi.mock('@/hooks/use-notifications', () => ({
+  useNotifications: () => ({
+    popoverOpen: false,
+    setPopoverOpen: () => undefined,
+    unreadCount: 0,
+    activeTab: 'notice',
+    setActiveTab: () => undefined,
+    notice: null,
+    announcements: [],
+    loading: false,
+  }),
+}))
+
+vi.mock('@/hooks/use-top-nav-links', () => ({
+  useTopNavLinks: () => [],
+}))
+
+vi.mock('@/components/ui/sidebar', () => ({
+  SidebarTrigger: () => <button type='button'>sidebar</button>,
+}))
+
+vi.mock('@/components/ui/sheet', () => {
+  const Sheet = (props: { open?: boolean; children?: ReactNode }) => (
+    <div data-testid='sheet' data-open={String(Boolean(props.open))}>
+      {props.children}
+    </div>
+  )
+  const Passthrough = (props: { children?: ReactNode }) => (
+    <div>{props.children}</div>
+  )
+  return {
+    Sheet,
+    SheetTrigger: (props: { children?: ReactNode }) => (
+      <div data-testid='sheet-trigger'>{props.children}</div>
+    ),
+    SheetContent: (props: { children?: ReactNode }) => (
+      <div data-testid='sheet-content'>{props.children}</div>
+    ),
+    SheetHeader: Passthrough,
+    SheetFooter: Passthrough,
+    SheetTitle: Passthrough,
+    SheetDescription: Passthrough,
+  }
+})
+
+vi.mock('@/context/direction-provider', () => ({
+  useDirection: () => ({ resetDir: () => undefined }),
+}))
+
+vi.mock('@/context/layout-provider', () => ({
+  useLayout: () => ({ resetLayout: () => undefined }),
+}))
+
+vi.mock('@/context/theme-customization-provider', () => ({
+  useThemeCustomization: () => ({
+    defaults: { preset: 'default' },
+    customization: { preset: 'default' },
+    setPreset: () => undefined,
+    resetCustomization: () => undefined,
+  }),
+}))
+
+vi.mock('@/context/theme-provider', () => ({
+  useTheme: () => ({ resetTheme: () => undefined }),
+}))
+
+vi.mock('@/components/ui/sidebar', () => ({
+  SidebarTrigger: () => <button type='button'>sidebar</button>,
+  useSidebar: () => ({ setOpen: () => undefined }),
+}))
+
+vi.mock('@/components/layout/components/header', () => ({
+  Header: (props: { children?: ReactNode }) => (
+    <header>{props.children}</header>
+  ),
+}))
+
+import { AppHeader } from '../components/app-header'
+
+function notificationTrigger() {
+  return screen.getByRole('button', { name: 'notifications' })
+}
+
+describe('app header actions', () => {
+  it('keeps every desktop action on phones and swaps the palette for a mobile settings button', () => {
+    render(<AppHeader />)
+
+    expect(screen.getByRole('button', { name: 'language' })).toBeVisible()
+    expect(notificationTrigger()).toBeVisible()
+    // The notification trigger gives up its space to the compact header.
+    expect(notificationTrigger()).toHaveClass('max-sm:hidden')
+    // The theme drawer trigger is desktop only, and the phone-sized trigger
+    // replaces it, so the drawer stays reachable on a phone.
+    const mobileSettings = screen.getByLabelText('Open theme settings')
+    expect(mobileSettings).toHaveClass('sm:hidden')
+  })
+
+  it('opens the theme drawer from the mobile settings button', async () => {
+    const user = userEvent.setup()
+    render(<AppHeader />)
+
+    const sheet = screen.getByTestId('sheet')
+    expect(sheet).toHaveAttribute('data-open', 'false')
+
+    await user.click(screen.getByLabelText('Open theme settings'))
+
+    await waitFor(() => expect(sheet).toHaveAttribute('data-open', 'true'))
+  })
+})
