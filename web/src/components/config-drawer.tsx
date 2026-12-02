@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { Radio as RadioPrimitive } from '@base-ui/react/radio'
 import { RadioGroup as Radio } from '@base-ui/react/radio-group'
 import { CircleCheck, Palette, RotateCcw } from 'lucide-react'
-import type { SVGProps } from 'react'
+import type { ReactNode, SVGProps } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { IconDir } from '@/assets/custom/icon-dir'
@@ -72,6 +72,10 @@ export function ConfigDrawer(
     /** Controlled open state, for a trigger rendered outside the drawer. */
     open?: boolean
     onOpenChange?: (open: boolean) => void
+    /** Compact trigger for phone headers, where the palette button is hidden. */
+    mobileTrigger?: ReactNode
+    /** Phone-only action shown inside the drawer header. */
+    mobileNotifications?: ReactNode
   } = {}
 ) {
   const { t } = useTranslation()
@@ -104,6 +108,7 @@ export function ConfigDrawer(
       >
         <Palette className='size-[1.2rem]' aria-hidden='true' />
       </SheetTrigger>
+      {props.mobileTrigger}
       <SheetContent className={sideDrawerContentClassName('sm:max-w-md')}>
         <SheetHeader className={sideDrawerHeaderClassName()}>
           <SheetTitle>{t('Theme Settings')}</SheetTitle>
@@ -111,6 +116,14 @@ export function ConfigDrawer(
             {t('Adjust the appearance and layout to suit your preferences.')}
           </SheetDescription>
         </SheetHeader>
+        {props.mobileNotifications ? (
+          <div className='flex items-center justify-between gap-2 border-b px-4 py-2 sm:hidden'>
+            <span className='text-muted-foreground text-sm'>
+              {t('Notifications')}
+            </span>
+            {props.mobileNotifications}
+          </div>
+        ) : null}
         <div className={sideDrawerFormClassName()}>
           <ThemeConfig />
           <PresetConfig />

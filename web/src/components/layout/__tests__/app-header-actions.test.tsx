@@ -95,7 +95,7 @@ vi.mock('@/components/ui/sheet', () => {
       <div data-testid='sheet-trigger'>{props.children}</div>
     ),
     SheetContent: (props: { children?: ReactNode }) => (
-      <div data-testid='sheet-content'>{props.children}</div>
+      <div data-testid='drawer-notifications'>{props.children}</div>
     ),
     SheetHeader: Passthrough,
     SheetFooter: Passthrough,
@@ -138,22 +138,25 @@ vi.mock('@/components/layout/components/header', () => ({
 
 import { AppHeader } from '../components/app-header'
 
-function notificationTrigger() {
-  return screen.getByRole('button', { name: 'notifications' })
+function notificationsTrigger(className: string) {
+  return screen
+    .getAllByRole('button', { name: 'notifications' })
+    .find((button) => button.className.includes(className))
 }
 
 describe('app header actions', () => {
-  it('keeps every desktop action on phones and swaps the palette for a mobile settings button', () => {
+  it('keeps search, language and the avatar on phones and folds notifications into the settings button', () => {
     render(<AppHeader />)
 
     expect(screen.getByRole('button', { name: 'search' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'profile' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'language' })).toBeVisible()
-    expect(notificationTrigger()).toBeVisible()
-    // Every action stays visible on a phone instead of being hidden.
-    expect(notificationTrigger()).not.toHaveClass('max-sm:hidden')
-    // The theme drawer trigger is desktop only, and the phone-sized trigger
-    // replaces it, so the drawer stays reachable on a phone.
+    // Desktop keeps the bell in the header row; phones reach it inside the
+    // settings drawer so the row fits on a 360px screen.
+    expect(notificationsTrigger('max-sm:hidden')).toBeDefined()
+    expect(screen.getByTestId('drawer-notifications')).toHaveTextContent(
+      'notifications'
+    )
     const mobileSettings = screen.getByLabelText('Open theme settings')
     expect(mobileSettings).toHaveClass('sm:hidden')
   })

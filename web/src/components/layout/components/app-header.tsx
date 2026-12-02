@@ -139,8 +139,46 @@ export function AppHeader({
           {showSearch && (
             <Search className='w-8 flex-none [&>span]:hidden sm:[&>span]:inline' />
           )}
+          {/* Phones get one compact settings button that opens the theme drawer,
+              with notifications one tap away inside it; the desktop bell and
+              palette stay in the row from sm up. */}
+          {showConfigDrawer && (
+            <ConfigDrawer
+              open={settingsOpen}
+              onOpenChange={setSettingsOpen}
+              mobileTrigger={
+                <Button
+                  type='button'
+                  size='icon'
+                  variant='ghost'
+                  className='sm:hidden'
+                  aria-label={t('Open theme settings')}
+                  aria-describedby='config-drawer-description'
+                  onClick={() => setSettingsOpen(true)}
+                >
+                  <Palette className='size-[1.2rem]' aria-hidden='true' />
+                </Button>
+              }
+              mobileNotifications={
+                showNotifications ? (
+                  <NotificationPopover
+                    className='sm:hidden'
+                    open={notifications.popoverOpen}
+                    onOpenChange={notifications.setPopoverOpen}
+                    unreadCount={notifications.unreadCount}
+                    activeTab={notifications.activeTab}
+                    onTabChange={notifications.setActiveTab}
+                    notice={notifications.notice}
+                    announcements={notifications.announcements}
+                    loading={notifications.loading}
+                  />
+                ) : null
+              }
+            />
+          )}
           {showNotifications && (
             <NotificationPopover
+              className={showConfigDrawer ? 'max-sm:hidden' : undefined}
               open={notifications.popoverOpen}
               onOpenChange={notifications.setPopoverOpen}
               unreadCount={notifications.unreadCount}
@@ -152,24 +190,6 @@ export function AppHeader({
             />
           )}
           <LanguageSwitcher />
-          {showConfigDrawer && (
-            <ConfigDrawer open={settingsOpen} onOpenChange={setSettingsOpen} />
-          )}
-          {/* The theme drawer trigger is hidden below md, so phones get a
-              compact trigger for the same controlled drawer. */}
-          {showConfigDrawer && (
-            <Button
-              type='button'
-              size='icon'
-              variant='ghost'
-              className='sm:hidden'
-              aria-label={t('Open theme settings')}
-              aria-describedby='config-drawer-description'
-              onClick={() => setSettingsOpen(true)}
-            >
-              <Palette className='size-[1.2rem]' aria-hidden='true' />
-            </Button>
-          )}
           {showProfileDropdown && <ProfileDropdown />}
         </div>
       )}
