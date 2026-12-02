@@ -17,13 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { api } from '@/lib/api'
-import { useAuthStore } from '@/stores/auth-store'
 import { ROLE } from '@/lib/roles'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { ModelPricingPanel } from '../model-pricing-panel'
 
@@ -78,6 +78,12 @@ afterEach(() => {
   localStorage.clear()
 })
 
+function upstreamCard(source: string): HTMLElement {
+  const card = screen.getByText(source).closest('[data-upstream-card]')
+  if (!(card instanceof HTMLElement)) throw new Error(`No card for ${source}`)
+  return card
+}
+
 function renderPanel() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -116,9 +122,7 @@ it('writes the chosen upstream dataset into the editor and saves it', async () =
                 upstreams: { 'relay /api/pricing': { model_price: 3.5 } },
               },
             },
-            test_results: [
-              { name: 'relay /api/pricing', status: 'success' },
-            ],
+            test_results: [{ name: 'relay /api/pricing', status: 'success' }],
           },
         },
       }
@@ -219,4 +223,87 @@ it('keeps an imported upstream ratio editable as a concrete base price', async (
     changes: { pricing: Record<string, unknown> }[]
   }
   expect(payload.changes[0].pricing.ModelRatio).toBeCloseTo(1.125)
+})
+
+it('applies an editable multiplier to imported prices and keeps manual edits', async () => {
+  vi.spyOn(api, 'post').mockImplementation(async (url: string) => {
+    if (url !== '/api/ratio_sync/fetch') {
+      return { data: { success: true, data: {} } }
+    }
+    return {
+      data: {
+        success: true,
+        message: '',
+        data: {
+          differences: {},
+          prices: {
+            'deepseek-v4': {
+              current: {},
+              upstreams: {
+                'relay /api/ratio_config': {
+                  model_ratio: 1.5,
+                  completion_ratio: 2,
+                },
+                'relay /api/pricing': { model_price: 3.5 },
+              },
+            },
+          },
+          test_results: [
+            { name: 'relay /api/ratio_config', status: 'success' },
+            { name: 'relay /api/pricing', status: 'success' },
+          ],
+        },
+      },
+    }
+  })
+  const patch = vi
+    .spyOn(api, 'patch')
+    .mockResolvedValue({ data: { success: true } })
+  const user = userEvent.setup()
+  renderPanel()
+
+  await user.click(
+    await screen.findByRole('button', { name: 'Fetch upstream pricing' })
+  )
+  await user.click(screen.getByRole('button', { name: 'Fetch' }))
+  await screen.findByText('relay /api/pricing')
+
+  // Every price starts at the upstream quote, which matches the default
+  // multiplier of 1 for a site without its own pricing currency.
+  expect(screen.getByText('Per-request')).toBeVisible()
+  const multiplier = screen.getByLabelText('Multiplier')
+  await user.clear(multiplier)
+  await user.type(multiplier, '2')
+  await user.click(
+    screen.getByRole('button', { name: 'Apply multiplier (× 2)' })
+  )
+
+  // A hand-edited amount survives a later multiplier pass, while untouched
+  // sources still follow the multiplier.
+  const input = screen.getByLabelText('Upstream price Input')
+  await user.clear(input)
+  await user.type(input, '5{Enter}')
+  await user.clear(multiplier)
+  await user.type(multiplier, '3')
+  await user.click(
+    screen.getByRole('button', { name: 'Apply multiplier (× 3)' })
+  )
+  // The fixed price keeps its hand edit of 5 and only follows the last
+  // multiplier pass, so it ends at 5 x 2 x 3 divided by the 3x correction.
+  expect(upstreamCard('relay /api/pricing')).toHaveTextContent('$10.5')
+  await user.click(
+    within(screen.getByRole('dialog')).getByRole('button', {
+      name: 'Apply selected pricing',
+    })
+  )
+
+  expect(
+    await screen.findByRole('textbox', { name: 'Input price' })
+  ).toHaveValue('4.5')
+  await user.click(screen.getByRole('button', { name: 'Save model prices' }))
+  await waitFor(() => expect(patch).toHaveBeenCalled())
+  const payload = patch.mock.calls[0][1] as {
+    changes: { pricing: Record<string, unknown> }[]
+  }
+  expect(payload.changes[0].pricing.ModelRatio).toBeCloseTo(4.5)
 })

@@ -30,12 +30,12 @@ import i18next from 'i18next'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { USD_PRICING_CURRENCY } from '@/features/model-pricing/currency'
 import {
   pricingOptions,
   applyPriceSyncSelections,
   pricingValuesByModel,
 } from '@/features/model-pricing/pricing'
-import { USD_PRICING_CURRENCY } from '@/features/model-pricing/currency'
 import { api } from '@/lib/api'
 import {
   DEFAULT_CURRENCY_CONFIG,
@@ -1110,7 +1110,7 @@ it('uses the custom currency rate and blocks an invalid rate after a conversion 
     })
   )
   expect(screen.getByRole('alert')).toHaveTextContent(
-    'A valid site exchange rate is required.'
+    'A multiplier greater than zero is required.'
   )
   expect(screen.getByRole('button', { name: 'Apply Sync' })).toBeDisabled()
   await user.click(
@@ -1128,7 +1128,12 @@ it('shows a positive converted price below display precision without labeling it
   const adjusted = adjustSyncPrice({ model_price: 1e-10 }, 'divide', 1e7)
   expect(adjusted.values).toBeDefined()
   expect(
-    getSyncPriceLines(adjusted.values ?? {}, (key) => key, undefined, (value) => `$${value}`)
+    getSyncPriceLines(
+      adjusted.values ?? {},
+      (key) => key,
+      undefined,
+      (value) => `$${value}`
+    )
   ).toEqual([{ label: 'Per-request', value: '$1e-17' }])
 })
 
@@ -1254,15 +1259,13 @@ it('disables both batch shortcuts when the configured exchange rate becomes inva
     })
   )
   await act(async () =>
-    useSystemConfigStore
-      .getState()
-      .setConfig({
-        currency: {
-          ...DEFAULT_CURRENCY_CONFIG,
-          quotaDisplayType: 'CNY',
-          usdExchangeRate: 0,
-        },
-      })
+    useSystemConfigStore.getState().setConfig({
+      currency: {
+        ...DEFAULT_CURRENCY_CONFIG,
+        quotaDisplayType: 'CNY',
+        usdExchangeRate: 0,
+      },
+    })
   )
   expect(
     screen.getByRole('button', { name: /Multiply by exchange rate/ })

@@ -16,6 +16,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import {
+  isValidPricingCurrency,
+  type PricingCurrency,
+} from '@/features/model-pricing/currency'
 import { compileBillingExpression } from '@/features/pricing/lib/billing-expression/parser'
 import {
   expressionDependencies,
@@ -33,6 +37,48 @@ export type AdjustedSyncPrice =
   | { values: PricingSyncValues; error?: never }
   | { values?: never; error: string }
 
+// A multiplier such as "7.2", or several separated by × ÷ * / for a one-off
+// conversion, e.g. "7.2 × 1.5" or "7.2 ÷ 0.8".
+const MULTIPLIER_PATTERN = /^[\d.]+(?:\s*[×÷*/]\s*[\d.]+)*$/
+const MULTIPLIER_TERM_PATTERN = /([×÷*/])?\s*([\d.]+)/g
+
+/**
+ * Resolves the amount to multiply or divide by. The field allows typing and
+ * clearing; the caller checks `valid` before applying the result.
+ */
+export function parseAdjustmentMultiplier(text: string): {
+  value: number | null
+  valid: boolean
+} {
+  const trimmed = text.trim()
+  if (!trimmed || !MULTIPLIER_PATTERN.test(trimmed)) {
+    return { value: null, valid: false }
+  }
+  let value = 1
+  let operator = '×'
+  for (const match of trimmed.matchAll(MULTIPLIER_TERM_PATTERN)) {
+    const amount = Number(match[2])
+    if (!Number.isFinite(amount)) return { value: null, valid: false }
+    if (operator === '÷' || operator === '/') value /= amount
+    else value *= amount
+    operator = match[1] ?? operator
+  }
+  if (!Number.isFinite(value) || value <= 0) {
+    return { value: null, valid: false }
+  }
+  return { value, valid: true }
+}
+
+/** The rate a site uses when it has no pricing currency of its own. */
+export const DEFAULT_ADJUSTMENT_RATE = 1
+
+export function getDefaultAdjustmentMultiplier(
+  currency: PricingCurrency | null
+): string {
+  if (!isValidPricingCurrency(currency)) return String(DEFAULT_ADJUSTMENT_RATE)
+  return String(currency.exchangeRate)
+}
+
 // Always derive from the immutable upstream quote, never from a previous result.
 export function adjustSyncPrice(
   values: PricingSyncValues,
@@ -41,7 +87,7 @@ export function adjustSyncPrice(
 ): AdjustedSyncPrice {
   if (mode === 'keep') return { values }
   if (rate === null || !Number.isFinite(rate) || rate <= 0) {
-    return { error: 'A valid site exchange rate is required.' }
+    return { error: 'A multiplier greater than zero is required.' }
   }
   const adjusted = { ...values }
   if (values.billing_mode !== 'tiered_expr') {

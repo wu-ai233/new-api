@@ -98,9 +98,9 @@ export function sameSyncPrice(
   return true
 }
 
-function formatSyncPriceAmount(
+export function formatSyncPriceAmount(
   value: number,
-  currency: PricingCurrency
+  currency: PricingCurrency = USD_PRICING_CURRENCY
 ): string {
   const formatted = formatPricingAmount(value, currency)
   const amount = value * currency.exchangeRate

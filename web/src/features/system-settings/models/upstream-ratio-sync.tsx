@@ -404,7 +404,7 @@ export function UpstreamRatioSync() {
         />
         <span className='text-muted-foreground text-xs'>
           {exchangeRateSummary ??
-            t('A valid site exchange rate is required.')}
+            t('A multiplier greater than zero is required.')}
         </span>
       </div>
       <div className='min-h-0 flex-1'>

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -25,6 +25,7 @@ import { Dialog } from '@/components/dialog'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { InputGroup, InputGroupInput } from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -47,8 +48,14 @@ import type {
   UpstreamChannel,
 } from '../types'
 import {
+  adjustSyncPrice,
+  getDefaultAdjustmentMultiplier,
+  parseAdjustmentMultiplier,
+} from './upstream-price-adjustment'
+import {
   getSyncExpressionPricing,
-  getSyncPriceLines,
+  getSyncPriceKind,
+  formatSyncPriceAmount,
 } from './upstream-ratio-sync-helpers'
 
 // The editor stores plain numbers, so a source amount that would be rounded
@@ -73,6 +80,17 @@ export function ModelUpstreamPricingDialog(
   const currencyConfig = useSystemConfigStore((state) => state.config.currency)
   const dialogCurrency = getSitePricingCurrency(currencyConfig) ?? undefined
 
+  // Rewrites are derived from the immutable upstream quote plus the current
+  // multiplier, and any manual edit pins that dataset so the multiplier no
+  // longer overwrites what the administrator typed.
+  const [multiplierText, setMultiplierText] = useState(
+    getDefaultAdjustmentMultiplier(dialogCurrency ?? null)
+  )
+  const [edits, setEdits] = useState<Record<string, PricingSyncValues>>({})
+  const multiplier = parseAdjustmentMultiplier(multiplierText)
+  const multiplierInvalid = !multiplier.valid
+  const baseFactor = dialogCurrency?.exchangeRate ?? 1
+
   const channelsQuery = useQuery({
     queryKey: ['ratio-sync', 'channels'],
     queryFn: getUpstreamChannels,
@@ -83,6 +101,7 @@ export function ModelUpstreamPricingDialog(
     [channelsQuery.data]
   )
   const channelIdState = useDialogChannelSelection(props.open, channels)
+  const { setSelectedSource: setSelectedSourceState } = channelIdState
 
   const fetchMutation = useMutation({
     mutationFn: async (channel: UpstreamChannel) => {
@@ -109,6 +128,13 @@ export function ModelUpstreamPricingDialog(
       toast.error(error.message || t('Failed to fetch upstream prices')),
   })
 
+  useEffect(() => {
+    if (!props.open) return
+    setEdits({})
+    setMultiplierText(getDefaultAdjustmentMultiplier(dialogCurrency ?? null))
+    // A fresh fetch is a new quote, so the multiplier starts over as well.
+  }, [props.open, dialogCurrency, fetchMutation.data])
+
   const modelPricing: PricingSyncModels[string] | undefined =
     fetchMutation.data?.prices[props.modelName]
   const sources = useMemo(
@@ -118,21 +144,25 @@ export function ModelUpstreamPricingDialog(
   const source = channelIdState.selectedSource
   const activeSource =
     source && sources.includes(source) ? source : (sources[0] ?? '')
+  const setSelectedSource = setSelectedSourceState
 
-  const handleFetch = useCallback(() => {
+  const handleFetch = () => {
     const channel = channels.find(
       (item) => String(item.id) === channelIdState.channelId
     )
     if (!channel) return
+    setEdits({})
     fetchMutation.mutate(channel)
-  }, [channels, channelIdState.channelId, fetchMutation])
+  }
 
-  const handleApply = useCallback(() => {
-    const values = modelPricing?.upstreams[activeSource]
+  const handleApply = () => {
+    const values = activeSource
+      ? (edits[activeSource] ?? modelPricing?.upstreams[activeSource])
+      : undefined
     if (!values) return
     props.onApply(values)
     props.onOpenChange(false)
-  }, [modelPricing, activeSource, props])
+  }
 
   const errorResults =
     fetchMutation.data?.test_results.filter(
@@ -166,7 +196,9 @@ export function ModelUpstreamPricingDialog(
             <Label htmlFor='upstream-channel'>{t('Upstream channel')}</Label>
             <Select
               value={channelIdState.channelId}
-              onValueChange={(value) => channelIdState.setChannelId(value ?? '')}
+              onValueChange={(value) =>
+                channelIdState.setChannelId(value ?? '')
+              }
             >
               <SelectTrigger id='upstream-channel' className='w-full'>
                 <SelectValue placeholder={t('Select a channel')} />
@@ -215,34 +247,128 @@ export function ModelUpstreamPricingDialog(
           </Alert>
         )}
 
-        {modelPricing &&
-          sources.map((item, index) => (
-            <div
-              key={item}
-              className='flex items-start gap-3 rounded-md border p-3'
-            >
-              <Checkbox
-                id={`upstream-source-${index}`}
-                checked={activeSource === item}
-                onCheckedChange={() => channelIdState.setSelectedSource(item)}
-                className='mt-0.5'
-              />
-              <label
-                htmlFor={`upstream-source-${index}`}
-                className='min-w-0 flex-1 cursor-pointer'
-              >
-                <p className='mb-1 text-sm font-medium'>{item}</p>
-                <SourcePriceLines
-                  values={modelPricing.upstreams[item]}
-                  t={t}
-                  currency={dialogCurrency}
+        {modelPricing && (
+          <>
+            <div className='flex flex-wrap items-center gap-2'>
+              <Label htmlFor='upstream-multiplier'>{t('Multiplier')}</Label>
+              <InputGroup className='w-32'>
+                <InputGroupInput
+                  id='upstream-multiplier'
+                  inputMode='decimal'
+                  placeholder='1'
+                  aria-invalid={multiplierInvalid}
+                  value={multiplierText}
+                  onChange={(event) => setMultiplierText(event.target.value)}
                 />
-              </label>
+              </InputGroup>
+              <div className='flex gap-1'>
+                <Button
+                  variant='outline'
+                  size='sm'
+                  disabled={multiplierInvalid}
+                  onClick={() =>
+                    setEdits(
+                      multipliedSources(
+                        modelPricing.upstreams,
+                        baseFactor * (multiplier.value ?? 1),
+                        edits
+                      )
+                    )
+                  }
+                >
+                  {t('Apply multiplier (× {{rate}})', {
+                    rate: String(multiplier.value ?? multiplierText),
+                  })}
+                </Button>
+                <Button
+                  variant='outline'
+                  size='sm'
+                  disabled={multiplierInvalid}
+                  onClick={() =>
+                    setEdits(
+                      multipliedSources(
+                        modelPricing.upstreams,
+                        baseFactor / (multiplier.value ?? 1),
+                        edits
+                      )
+                    )
+                  }
+                >
+                  {t('Apply multiplier (÷ {{rate}})', {
+                    rate: String(multiplier.value ?? multiplierText),
+                  })}
+                </Button>
+                <Button
+                  variant='ghost'
+                  size='sm'
+                  disabled={Object.keys(edits).length === 0}
+                  onClick={() => setEdits({})}
+                >
+                  {t('Reset prices')}
+                </Button>
+              </div>
+              <p className='text-muted-foreground w-full text-xs'>
+                {multiplierInvalid
+                  ? t('A multiplier greater than zero is required.')
+                  : t(
+                      'The multiplier rewrites every listed price. Editing a price by hand keeps it as typed.'
+                    )}
+              </p>
             </div>
-          ))}
+
+            {sources.map((item, index) => {
+              const values = edits[item] ?? modelPricing.upstreams[item]
+              return (
+                <div
+                  key={item}
+                  data-upstream-card={item}
+                  className='flex flex-col gap-2 rounded-md border p-3'
+                >
+                  <div className='flex items-start gap-3'>
+                    <Checkbox
+                      id={`upstream-source-${index}`}
+                      checked={activeSource === item}
+                      aria-label={item}
+                      onCheckedChange={() => setSelectedSource(item)}
+                      className='mt-0.5'
+                    />
+                    <label
+                      htmlFor={`upstream-source-${index}`}
+                      className='min-w-0 flex-1 cursor-pointer'
+                    >
+                      <span className='block text-sm font-medium'>{item}</span>
+                    </label>
+                  </div>
+                  <SourcePriceEditor
+                    values={values}
+                    currency={dialogCurrency}
+                    onChange={(next) =>
+                      setEdits((previous) => ({ ...previous, [item]: next }))
+                    }
+                  />
+                </div>
+              )
+            })}
+          </>
+        )}
       </div>
     </Dialog>
   )
+}
+
+/** Applies one factor to every source, replacing earlier manual edits so the
+ *  result is always the upstream quote multiplied once. */
+function multipliedSources(
+  upstreams: Record<string, PricingSyncValues>,
+  factor: number,
+  current: Record<string, PricingSyncValues>
+): Record<string, PricingSyncValues> {
+  const next: Record<string, PricingSyncValues> = { ...current }
+  for (const [source, values] of Object.entries(upstreams)) {
+    const adjusted = adjustSyncPrice(values, 'multiply', factor)
+    if (adjusted.values) next[source] = adjusted.values
+  }
+  return next
 }
 
 /** Keeps the channel and source choices across openings without leaking them
@@ -271,25 +397,24 @@ function useDialogChannelSelection(open: boolean, channels: UpstreamChannel[]) {
   }
 }
 
-function SourcePriceLines(props: {
+function SourcePriceEditor(props: {
   values: PricingSyncValues
-  t: (key: string, options?: Record<string, unknown>) => string
   currency?: PricingCurrency
+  onChange: (values: PricingSyncValues) => void
 }) {
+  const { t } = useTranslation()
   const expression =
     typeof props.values.billing_expr === 'string'
       ? props.values.billing_expr
       : ''
   const expressionPricing = expression
-    ? getSyncExpressionPricing(expression, props.t, props.currency)
+    ? getSyncExpressionPricing(expression, t, props.currency)
     : null
 
   if (expressionPricing) {
     return (
       <div className='flex flex-col gap-1 text-xs'>
-        <span className='text-muted-foreground'>
-          {props.t('Billing expression')}
-        </span>
+        <span className='text-muted-foreground'>{t('Billing expression')}</span>
         {expressionPricing.tiers.map((tier) => (
           <div key={tier.label} className='flex flex-wrap gap-x-3 gap-y-0.5'>
             <span className='font-medium'>{tier.label}</span>
@@ -300,30 +425,150 @@ function SourcePriceLines(props: {
             ))}
           </div>
         ))}
+        <SourceExpressionInput
+          expression={expression}
+          onCommit={(next) =>
+            props.onChange({ ...props.values, billing_expr: next })
+          }
+        />
       </div>
     )
   }
 
-  const lines = getSyncPriceLines(
-    props.values,
-    props.t,
-    props.currency,
-    formatEditorAmount
-  )
-  if (!lines.length) {
+  if (getSyncPriceKind(props.values) === 'request') {
+    return (
+      <div className='text-xs'>
+        <span className='text-muted-foreground'>{t('Per-request')}</span>{' '}
+        {formatSyncPriceAmount(
+          Number(props.values.model_price),
+          props.currency
+        )}
+        <p className='text-muted-foreground mt-1'>
+          {t('Edit this price in the pricing editor after applying it.')}
+        </p>
+      </div>
+    )
+  }
+
+  const input = Number(props.values.model_ratio) * 2
+  if (!Number.isFinite(input)) {
     return (
       <span className='text-muted-foreground text-xs'>
-        {props.t('No pricing fields returned')}
+        {t('No pricing fields returned')}
       </span>
     )
   }
+  const setRatio = (field: string, next: number) =>
+    props.onChange({ ...props.values, [field]: next })
   return (
-    <div className='flex flex-wrap gap-x-3 gap-y-0.5 text-xs'>
-      {lines.map((line) => (
-        <span key={line.label}>
-          {line.label}: {line.value}
-        </span>
-      ))}
+    <div className='flex flex-wrap gap-x-4 gap-y-2 text-xs'>
+      <SourceAmountField
+        label={t('Input')}
+        field='model_ratio'
+        price={input}
+        currency={props.currency}
+        onCommit={(price) =>
+          setRatio('model_ratio', price / (props.currency?.exchangeRate ?? 1))
+        }
+      />
+      {(['completion', 'cache', 'create_cache', 'image', 'audio'] as const).map(
+        (lane) => {
+          const ratio = props.values[`${lane}_ratio`]
+          if (typeof ratio !== 'number') return null
+          const shown =
+            lane === 'audio'
+              ? input * ratio * Number(props.values.audio_completion_ratio ?? 1)
+              : input * ratio
+          return (
+            <SourceAmountField
+              key={lane}
+              label={t(laneLabels[lane])}
+              field={`${lane}_ratio`}
+              price={shown}
+              currency={props.currency}
+              onCommit={(price) => setRatio(`${lane}_ratio`, price / input)}
+            />
+          )
+        }
+      )}
     </div>
+  )
+}
+
+const laneLabels = {
+  completion: 'Completion',
+  cache: 'Cache Read',
+  create_cache: 'Cache write',
+  image: 'Image input',
+  audio: 'Audio input',
+} as const
+
+/** One upstream amount, shown in the site currency but typed as the source
+ *  amount, so the multiplier and manual corrections share one number space. */
+function SourceAmountField(props: {
+  label: string
+  field: string
+  price: number
+  currency?: PricingCurrency
+  onCommit: (storePrice: number) => void
+}) {
+  const { t } = useTranslation()
+  const factor = props.currency?.exchangeRate ?? 1
+  const sourcePrice = props.price / factor
+  const [text, setText] = useState(() => formatEditorAmount(sourcePrice))
+  useEffect(() => {
+    setText(formatEditorAmount(sourcePrice))
+  }, [sourcePrice])
+  const commit = () => {
+    const amount = Number(text)
+    if (!text.trim() || !Number.isFinite(amount)) {
+      setText(formatEditorAmount(sourcePrice))
+      return
+    }
+    props.onCommit(amount * factor)
+  }
+  return (
+    <div className='flex flex-col gap-1'>
+      <span className='text-muted-foreground'>{props.label}</span>
+      <InputGroup className='w-28'>
+        <InputGroupInput
+          inputMode='decimal'
+          aria-label={`${t('Upstream price')} ${props.label}`}
+          data-upstream-field={props.field}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') commit()
+          }}
+        />
+      </InputGroup>
+      <span className='text-muted-foreground tabular-nums'>
+        {formatSyncPriceAmount(props.price, props.currency)}
+        {` / ${t('1M token')}`}
+      </span>
+    </div>
+  )
+}
+
+function SourceExpressionInput(props: {
+  expression: string
+  onCommit: (expression: string) => void
+}) {
+  const { t } = useTranslation()
+  const [text, setText] = useState(props.expression)
+  useEffect(() => {
+    setText(props.expression)
+  }, [props.expression])
+  return (
+    <InputGroup className='mt-1 h-auto'>
+      <InputGroupInput
+        aria-label={t('Upstream billing expression')}
+        data-upstream-field='billing_expr'
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        onBlur={() => props.onCommit(text.trim())}
+      />
+    </InputGroup>
   )
 }

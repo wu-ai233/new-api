@@ -198,8 +198,11 @@ export function buildPriceChangeRows(
 
 export function pricingRow(
   name: string,
-  values: PricingValues
+  source: PricingValues
 ): ModelRatioData {
+  // A row with no configured pricing at all still has to be describable, so
+  // every field is read through an empty fallback.
+  const values = source ?? {}
   const options = Object.fromEntries(
     PRICING_KEYS.map((key) => {
       if (key === 'billing_setting.plugin_billing_expr') {
