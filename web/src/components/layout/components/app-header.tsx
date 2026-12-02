@@ -119,8 +119,8 @@ export function AppHeader({
   const [settingsOpen, setSettingsOpen] = useState(false)
 
   return (
-    <Header>
-      <div className='@container/system-brand flex min-w-0 flex-1 items-center gap-1'>
+    <Header className='[&>div]:gap-0.5 sm:[&>div]:gap-2'>
+      <div className='@container/system-brand me-1 flex min-w-0 flex-1 items-center gap-1 sm:me-0'>
         <SystemBrand variant='inline' />
         <SystemUpdateAction presentation='version' />
       </div>
@@ -130,7 +130,7 @@ export function AppHeader({
       ) : null}
 
       {rightContent ?? (
-        <div className='ms-auto flex shrink-0 items-center gap-1 sm:gap-2'>
+        <div className='ms-auto flex shrink-0 items-center gap-0.5 sm:gap-2'>
           {showTopNav && (
             <div className='me-1 hidden lg:block'>
               <TopNav links={links} />
@@ -141,7 +141,6 @@ export function AppHeader({
           )}
           {showNotifications && (
             <NotificationPopover
-              className={showConfigDrawer ? 'max-sm:hidden' : undefined}
               open={notifications.popoverOpen}
               onOpenChange={notifications.setPopoverOpen}
               unreadCount={notifications.unreadCount}
@@ -156,8 +155,8 @@ export function AppHeader({
           {showConfigDrawer && (
             <ConfigDrawer open={settingsOpen} onOpenChange={setSettingsOpen} />
           )}
-          {/* Below the tablet breakpoint the header is too narrow for every
-              action, so the drawer stands in for itself and the notifications. */}
+          {/* The theme drawer trigger is hidden below md, so phones get a
+              compact trigger for the same controlled drawer. */}
           {showConfigDrawer && (
             <Button
               type='button'

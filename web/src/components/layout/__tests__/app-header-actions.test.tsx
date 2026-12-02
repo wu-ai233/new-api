@@ -146,10 +146,12 @@ describe('app header actions', () => {
   it('keeps every desktop action on phones and swaps the palette for a mobile settings button', () => {
     render(<AppHeader />)
 
+    expect(screen.getByRole('button', { name: 'search' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'profile' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'language' })).toBeVisible()
     expect(notificationTrigger()).toBeVisible()
-    // The notification trigger gives up its space to the compact header.
-    expect(notificationTrigger()).toHaveClass('max-sm:hidden')
+    // Every action stays visible on a phone instead of being hidden.
+    expect(notificationTrigger()).not.toHaveClass('max-sm:hidden')
     // The theme drawer trigger is desktop only, and the phone-sized trigger
     // replaces it, so the drawer stays reachable on a phone.
     const mobileSettings = screen.getByLabelText('Open theme settings')
