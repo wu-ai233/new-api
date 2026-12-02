@@ -32,7 +32,14 @@ const { ApiKeysMutateDrawer } = await import('../api-keys-mutate-drawer')
 const i18n = createInstance()
 await i18n.use(initReactI18next).init({
   lng: 'en',
-  resources: { en: { translation: {} } },
+  resources: {
+    en: {
+      translation: {
+        'Default group': '默认',
+        VIP: 'VIP',
+      },
+    },
+  },
 })
 
 type ApiMethod = (url: string, data?: unknown) => Promise<{ data: unknown }>
@@ -213,6 +220,13 @@ describe('API keys mutate drawer Auto group integration', () => {
 
     const groupTrigger = getControlByLabel('Group')
     expect(groupTrigger.textContent?.includes('auto')).toBe(true)
+    // The built-in group keeps its key as the submitted value but shows its
+    // translated label, so the picker never exposes the raw `default` key.
+    selectComboboxOption(groupTrigger, 'Standard access')
+    expect(groupTrigger.textContent).toContain('默认')
+    expect(groupTrigger.textContent).not.toContain('default')
+    selectComboboxOption(groupTrigger, 'Automatic routing')
+    expect(groupTrigger.textContent?.includes('auto')).toBe(true)
     expect(
       document.body.textContent?.includes(
         'Using the complete global Auto order (2 groups)'
@@ -222,7 +236,7 @@ describe('API keys mutate drawer Auto group integration', () => {
       [
         ...document.querySelectorAll('[data-slot="global-auto-order-name"]'),
       ].map((item) => item.textContent)
-    ).toEqual(['vip', 'default'])
+    ).toEqual(['VIP', '默认'])
     expect(findButton('Restore global Auto', true).disabled).toBe(true)
 
     changeInput(getControlByLabel('Name'), 'batch')
