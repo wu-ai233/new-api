@@ -128,7 +128,9 @@ describe('group settings workspace', () => {
         .map((input) => input.value)
     ).toEqual(['group_2', 'group_1', 'default', 'vip'])
 
-    await user.click(screen.getByRole('button', { name: 'Save group settings' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Save group settings' })
+    )
     await waitFor(() => expect(onSave).toHaveBeenCalled())
     const saved = onSave.mock.calls[0][0]
     expect(JSON.parse(saved.GroupRatio)).toEqual({
@@ -189,19 +191,22 @@ describe('group settings workspace', () => {
     await user.click(screen.getByRole('tab', { name: 'Auto group order' }))
     const list = screen.getByRole('list', { name: 'Auto group order' })
     expect(
-      screen.getByRole('button', { name: 'Move default up' })
+      screen.getByRole('button', { name: 'Move Default group up' })
     ).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Move vip down' })).toBeDisabled()
-    await user.click(screen.getByRole('button', { name: 'Move vip up' }))
-    expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('vip')
+    await user.click(screen.getByRole('button', { name: 'Move VIP up' }))
+    expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('VIP')
     await user.click(
       screen.getByRole('switch', { name: 'Default to auto groups' })
     )
-    await user.click(screen.getByRole('button', { name: 'Remove default' }))
-    expect(screen.getByRole('button', { name: 'Move vip up' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Move vip down' })).toBeDisabled()
+    await user.click(
+      screen.getByRole('button', { name: 'Remove Default group' })
+    )
+    expect(screen.getByRole('button', { name: 'Move VIP up' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Move VIP down' })).toBeDisabled()
     await user.click(screen.getByRole('tab', { name: 'Pricing groups' }))
-    await user.click(screen.getByRole('button', { name: 'Save group settings' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Save group settings' })
+    )
     await waitFor(() => expect(onSave).toHaveBeenCalled())
     expect(onSave.mock.calls[0]?.[0]).toEqual(
       expect.objectContaining({
@@ -226,25 +231,27 @@ describe('group settings workspace', () => {
     await user.click(screen.getByRole('tab', { name: 'Auto group order' }))
     const list = screen.getByRole('list', { name: 'Auto group order' })
     const handle = screen.getByRole('button', {
-      name: 'Drag default to reorder',
+      name: 'Drag Default group to reorder',
     })
     handle.focus()
     await user.keyboard('{ArrowUp}')
     expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent(
-      'default'
+      'Default'
     )
     await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}')
     expect(within(list).getAllByRole('listitem')[2]).toHaveTextContent(
-      'default'
+      'Default'
     )
     expect(handle).toHaveFocus()
     await user.keyboard('{ArrowUp}')
     expect(within(list).getAllByRole('listitem')[1]).toHaveTextContent(
-      'default'
+      'Default'
     )
     expect(screen.getByText('Not in pricing table')).toBeVisible()
     await user.click(screen.getByRole('tab', { name: 'Pricing groups' }))
-    await user.click(screen.getByRole('button', { name: 'Save group settings' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Save group settings' })
+    )
     await waitFor(() => expect(onSave).toHaveBeenCalled())
     expect(JSON.parse(onSave.mock.calls[0][0].AutoGroups)).toEqual([
       'vip',
@@ -258,19 +265,19 @@ describe('group settings workspace', () => {
     render(<Fixture initial={{ AutoGroups: '["default"]' }} />)
     await user.click(screen.getByRole('tab', { name: 'Auto group order' }))
     const handle = screen.getByRole('button', {
-      name: 'Drag default to reorder',
+      name: 'Drag Default group to reorder',
     })
     handle.focus()
     await user.keyboard('{ArrowUp}{ArrowDown}')
     const list = screen.getByRole('list', { name: 'Auto group order' })
     expect(within(list).getAllByRole('listitem')).toHaveLength(1)
-    expect(within(list).getByRole('listitem')).toHaveTextContent('default')
+    expect(within(list).getByRole('listitem')).toHaveTextContent('Default')
     expect(handle).toHaveFocus()
     expect(
-      screen.getByRole('button', { name: 'Move default up' })
+      screen.getByRole('button', { name: 'Move Default group up' })
     ).toBeDisabled()
     expect(
-      screen.getByRole('button', { name: 'Move default down' })
+      screen.getByRole('button', { name: 'Move Default group down' })
     ).toBeDisabled()
   })
 
@@ -286,7 +293,9 @@ describe('group settings workspace', () => {
       { target: { value: '0' } }
     )
     await user.click(screen.getByRole('tab', { name: 'Pricing groups' }))
-    await user.click(screen.getByRole('button', { name: 'Save group settings' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Save group settings' })
+    )
     await waitFor(() =>
       expect(
         screen.getByRole('tab', { name: 'Auto group order' })

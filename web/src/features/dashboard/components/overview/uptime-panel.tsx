@@ -28,6 +28,7 @@ import type {
   UptimeGroupResult,
   UptimeMonitor,
 } from '@/features/dashboard/types'
+import { getKnownGroupLabelKey } from '@/lib/group-label'
 import { cn } from '@/lib/utils'
 
 import { PanelWrapper } from '../ui/panel-wrapper'
@@ -158,7 +159,11 @@ export function UptimePanel() {
                       <span className='truncate text-sm'>{monitor.name}</span>
                       {monitor.group && (
                         <span className='text-muted-foreground/40 shrink-0 text-xs'>
-                          ({monitor.group})
+                          (
+                          {getKnownGroupLabelKey(monitor.group)
+                            ? t(getKnownGroupLabelKey(monitor.group) ?? '')
+                            : monitor.group}
+                          )
                         </span>
                       )}
                     </div>

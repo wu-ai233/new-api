@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
 import { formatTimestampToDate } from '@/lib/format'
+import { getKnownGroupLabelKey } from '@/lib/group-label'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import { getAffinityUsageCache } from './api'
@@ -92,9 +93,12 @@ export function CacheStatsDialog(props: Props) {
       })
     }
     if (s.using_group || props.target?.using_group) {
+      // The log stores the group key, so only the displayed label is translated.
+      const group = (s.using_group || props.target?.using_group || '') as string
+      const groupLabelKey = getKnownGroupLabelKey(group)
       data.push({
         key: t('Group'),
-        value: (s.using_group || props.target?.using_group || '') as string,
+        value: groupLabelKey ? t(groupLabelKey) : group,
       })
     }
     if (props.target?.key_hint) {

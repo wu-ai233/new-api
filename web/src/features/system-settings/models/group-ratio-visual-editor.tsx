@@ -246,6 +246,7 @@ type GroupNameSelectProps = {
 }
 
 function GroupNameSelect(props: GroupNameSelectProps) {
+  const { t } = useTranslation()
   const options = useMemo(() => {
     if (props.value && !props.options.includes(props.value)) {
       return [props.value, ...props.options]
@@ -255,7 +256,10 @@ function GroupNameSelect(props: GroupNameSelectProps) {
 
   return (
     <Combobox
-      options={options.map((name) => ({ value: name, label: name }))}
+      options={options.map((name) => {
+        const labelKey = getKnownGroupLabelKey(name)
+        return { value: name, label: labelKey ? t(labelKey) : name }
+      })}
       value={props.value}
       onValueChange={(value) => {
         if (value) props.onValueChange(value)

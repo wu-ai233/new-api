@@ -153,7 +153,9 @@ describe('API key group table cell', () => {
 
   test('never turns a string-valued normal group ratio into an automatic multiplier', () => {
     render(<CellHarness group='vip' ratio='自动' />)
-    expect(screen.getByText('vip')).toBeInTheDocument()
+    // The built-in VIP group keeps its uppercase label while the raw key is
+    // still rejected as a ratio.
+    expect(screen.getByText('VIP')).toBeInTheDocument()
     expect(screen.queryByText('Auto')).not.toBeInTheDocument()
     expect(screen.queryByText('自动')).not.toBeInTheDocument()
   })

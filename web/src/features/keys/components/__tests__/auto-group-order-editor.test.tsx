@@ -34,6 +34,7 @@ await i18n.use(initReactI18next).init({
           '{{count}} / {{max}} groups selected',
         'Add Auto group': 'Add Auto group',
         'Auto group order': 'Auto group order',
+        'Default group': 'Default',
         'Drag {{group}} to reorder': 'Drag {{group}} to reorder',
         'Inherit global Auto order': 'Inherit global Auto order',
         'Maximum {{max}} groups selected': 'Maximum {{max}} groups selected',
@@ -163,14 +164,14 @@ describe('Auto group order editor', () => {
     expect(
       within(container).getByRole('group', { name: 'Auto group order' })
     ).toBeInTheDocument()
-    expect(findButton(container, 'Drag default to reorder').type).toBe('button')
+    expect(findButton(container, 'Drag Default to reorder').type).toBe('button')
 
-    fireEvent.click(findButton(container, 'Move default down'))
+    fireEvent.click(findButton(container, 'Move Default down'))
     expect(within(container).getByTestId('order')).toHaveTextContent(
       'vip,default'
     )
 
-    fireEvent.keyDown(findButton(container, 'Drag vip to reorder'), {
+    fireEvent.keyDown(findButton(container, 'Drag VIP to reorder'), {
       key: 'ArrowDown',
     })
     expect(within(container).getByTestId('order')).toHaveTextContent(
@@ -180,7 +181,7 @@ describe('Auto group order editor', () => {
 
   test('adds and removes groups, then restores inheritance as an empty value', () => {
     const { container } = render(<Harness />)
-    fireEvent.click(findButton(container, 'Remove vip'))
+    fireEvent.click(findButton(container, 'Remove VIP'))
 
     expect(within(container).getByTestId('order')).toHaveTextContent('default')
     const addButton = within(container).getByRole('combobox')
@@ -354,7 +355,7 @@ describe('Auto group order editor', () => {
 
   test('removing the last custom group does not silently enable inheritance', () => {
     const { container } = render(<Harness initialGroups={['default']} />)
-    fireEvent.click(findButton(container, 'Remove default'))
+    fireEvent.click(findButton(container, 'Remove Default'))
 
     expect(within(container).getByTestId('order')).toBeEmptyDOMElement()
     expect(within(container).getByTestId('mode')).toHaveTextContent('custom')
