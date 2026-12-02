@@ -42,7 +42,10 @@ import {
   useSystemConfigStore,
 } from '@/stores/system-config-store'
 
-import { adjustSyncPrice } from '../models/upstream-price-adjustment'
+import {
+  adjustSyncPrice,
+  parseAdjustmentAmount,
+} from '../models/upstream-price-adjustment'
 import { SyncPriceCell } from '../models/upstream-price-cells'
 import { UpstreamRatioSync } from '../models/upstream-ratio-sync'
 import {
@@ -649,6 +652,12 @@ it('preserves upstream expression text so a repeated comparison remains unchange
 })
 
 describe('sync price adjustments', () => {
+  const keep = { mode: 'keep', amount: 1, percent: false } as const
+  const divideBy = (amount: number) =>
+    ({ mode: 'divide', amount, percent: false }) as const
+  const multiplyBy = (amount: number) =>
+    ({ mode: 'multiply', amount, percent: false }) as const
+
   it('keeps source prices by default and scales only the base amount of legacy prices', () => {
     const source = {
       model_ratio: 3.5,
@@ -657,17 +666,62 @@ describe('sync price adjustments', () => {
       audio_ratio: 2,
       audio_completion_ratio: 3,
     }
-    expect(adjustSyncPrice(source, 'keep', null)).toEqual({ values: source })
-    expect(adjustSyncPrice(source, 'divide', 7)).toEqual({
+    expect(adjustSyncPrice(source, keep)).toEqual({ values: source })
+    expect(adjustSyncPrice(source, divideBy(7))).toEqual({
       values: { ...source, model_ratio: 0.5 },
     })
-    expect(adjustSyncPrice(source, 'multiply', 7)).toEqual({
+    expect(adjustSyncPrice(source, multiplyBy(7))).toEqual({
       values: { ...source, model_ratio: 24.5 },
     })
     expect(source.model_ratio).toBe(3.5)
-    expect(adjustSyncPrice({ model_price: 0 }, 'divide', 7)).toEqual({
+    expect(adjustSyncPrice({ model_price: 0 }, divideBy(7))).toEqual({
       values: { model_price: 0 },
     })
+  })
+
+  it('raises and lowers a price by a percentage instead of multiplying by a factor', () => {
+    const source = { model_price: 100 }
+    expect(
+      adjustSyncPrice(source, { mode: 'multiply', amount: 3, percent: true })
+    ).toEqual({ values: { model_price: 103 } })
+    expect(
+      adjustSyncPrice(source, { mode: 'divide', amount: 3, percent: true })
+    ).toEqual({ values: { model_price: 97 } })
+    expect(
+      adjustSyncPrice(source, { mode: 'multiply', amount: 100, percent: true })
+    ).toEqual({ values: { model_price: 200 } })
+    expect(
+      adjustSyncPrice(source, { mode: 'divide', amount: 0, percent: true })
+    ).toEqual({ values: source })
+  })
+
+  it('parses a typed amount with an optional percent sign and a leading sign as the direction', () => {
+    expect(parseAdjustmentAmount('3')).toEqual({
+      amount: 3,
+      percent: false,
+      direction: 'multiply',
+    })
+    expect(parseAdjustmentAmount('3%')).toEqual({
+      amount: 3,
+      percent: true,
+      direction: 'multiply',
+    })
+    expect(parseAdjustmentAmount('-3%')).toEqual({
+      amount: 3,
+      percent: true,
+      direction: 'divide',
+    })
+    expect(parseAdjustmentAmount('+3%')).toEqual({
+      amount: 3,
+      percent: true,
+      direction: 'multiply',
+    })
+    expect(parseAdjustmentAmount('')).toEqual({
+      amount: null,
+      percent: false,
+      direction: 'multiply',
+    })
+    expect(parseAdjustmentAmount('abc').amount).toBeNull()
   })
 
   it('preserves tier thresholds, explicit zero prices, version prefixes and request multipliers', () => {
@@ -676,8 +730,7 @@ describe('sync price adjustments', () => {
     expect(
       adjustSyncPrice(
         { billing_mode: 'tiered_expr', billing_expr: source },
-        'divide',
-        7
+        divideBy(7)
       )
     ).toEqual({
       values: {
@@ -688,10 +741,10 @@ describe('sync price adjustments', () => {
     })
   })
 
-  it('rejects unsupported expressions, invalid rates and overflow without changing source prices', () => {
-    for (const rate of [null, 0, -1, Number.NaN, Infinity]) {
+  it('rejects unsupported expressions and overflow without changing source prices', () => {
+    for (const amount of [0, Number.NaN, Infinity]) {
       expect(
-        adjustSyncPrice({ model_price: 1 }, 'divide', rate)
+        adjustSyncPrice({ model_price: 1 }, divideBy(amount))
       ).toHaveProperty('error')
     }
     for (const expr of [
@@ -702,16 +755,15 @@ describe('sync price adjustments', () => {
       expect(
         adjustSyncPrice(
           { billing_mode: 'tiered_expr', billing_expr: expr },
-          'divide',
-          7
+          divideBy(7)
         )
       ).toHaveProperty('error')
     }
     expect(
-      adjustSyncPrice({ model_price: Number.MAX_VALUE }, 'multiply', 7)
+      adjustSyncPrice({ model_price: Number.MAX_VALUE }, multiplyBy(7))
     ).toHaveProperty('error')
     expect(
-      adjustSyncPrice({ model_price: Number.MIN_VALUE }, 'divide', 7)
+      adjustSyncPrice({ model_price: Number.MIN_VALUE }, divideBy(7))
     ).toHaveProperty('error')
   })
 })
@@ -801,7 +853,7 @@ async function renderAdjustmentSync(
   return { user, patch }
 }
 
-it('applies bulk changes only to existing selections, allows row overrides and saves the frozen preview', async () => {
+it('applies a batch adjustment to existing selections, allows row overrides and saves the frozen preview', async () => {
   const { user, patch } = await renderAdjustmentSync()
   await user.click(
     await screen.findByRole('checkbox', {
@@ -817,13 +869,20 @@ it('applies bulk changes only to existing selections, allows row overrides and s
     screen.getByRole('button', {
       name: 'Price adjustment for a from Upstream(7)',
     })
-  ).toHaveAttribute('title', 'Keep source price')
-  await user.click(
-    screen.getByRole('combobox', { name: 'Set selected prices' })
-  )
-  await user.click(
-    screen.getByRole('option', { name: 'Divide by exchange rate (÷ 7)' })
-  )
+  ).toHaveAttribute('title', 'Adjust price')
+  // The bulk editor must be usable, not just visible.
+  const batchAmount = screen.getByRole('textbox', {
+    name: 'Batch adjustment amount',
+  })
+  await user.clear(batchAmount)
+  await user.type(batchAmount, '7')
+  // Percent mode is the default, so 7 means +7%.
+  await user.click(screen.getByRole('button', { name: 'Raise the price' }))
+  expect(
+    screen.getByRole('button', {
+      name: 'Price adjustment for a from Upstream(7)',
+    })
+  ).toHaveAttribute('title', '+7%')
   await user.click(
     screen.getByRole('checkbox', {
       name: 'Select price for c from Upstream(7)',
@@ -833,17 +892,7 @@ it('applies bulk changes only to existing selections, allows row overrides and s
     screen.getByRole('button', {
       name: 'Price adjustment for c from Upstream(7)',
     })
-  ).toHaveAttribute('title', 'Keep source price')
-  await user.click(
-    screen.getByRole('button', {
-      name: 'Price adjustment for b from Upstream(7)',
-    })
-  )
-  await user.click(
-    screen.getByRole('menuitemradio', {
-      name: 'Multiply by exchange rate (× 7)',
-    })
-  )
+  ).toHaveAttribute('title', 'Adjust price')
   await user.type(screen.getByRole('textbox', { name: 'Search models' }), 'a')
   await waitFor(() =>
     expect(
@@ -857,16 +906,16 @@ it('applies bulk changes only to existing selections, allows row overrides and s
     await screen.findByRole('button', {
       name: 'Price adjustment for b from Upstream(7)',
     })
-  ).toHaveAttribute('title', 'Multiply by exchange rate (× 7)')
+  ).toHaveAttribute('title', '+7%')
   await user.click(screen.getByRole('button', { name: 'Apply Sync' }))
   const dialog = screen.getByRole('alertdialog', {
     name: 'Preview price changes',
   })
   const rowA = within(dialog).getByText('a').closest('tr')
-  expect(rowA).toHaveTextContent('Per-request: $1')
-  expect(rowA).toHaveTextContent('Per-request: ¥7')
+  expect(rowA).toHaveTextContent('Per-request: $7.49')
+  expect(rowA).toHaveTextContent('Per-request: ¥52.43')
   expect(within(dialog).getByText('b').closest('tr')).toHaveTextContent(
-    'Input: $49'
+    'Input: $7.49'
   )
   expect(within(dialog).getByText('c').closest('tr')).toHaveTextContent(
     'Per-request: $21'
@@ -892,14 +941,17 @@ it('applies bulk changes only to existing selections, allows row overrides and s
         {
           model_name: 'a',
           expected_version: 'empty',
-          pricing: { 'billing_setting.billing_mode': 'ratio', ModelPrice: 1 },
+          pricing: {
+            'billing_setting.billing_mode': 'ratio',
+            ModelPrice: 7.49,
+          },
         },
         {
           model_name: 'b',
           expected_version: 'empty',
           pricing: {
             'billing_setting.billing_mode': 'ratio',
-            ModelRatio: 24.5,
+            ModelRatio: 3.745,
             CompletionRatio: 4,
             CacheRatio: 0,
           },
@@ -915,24 +967,26 @@ it('applies bulk changes only to existing selections, allows row overrides and s
   expect(patch.mock.calls[0][1]).toHaveProperty('changes.length', 3)
 })
 
-it('does not compound repeated bulk conversion and resets adjustments when switching sources or clearing selection', async () => {
+it('does not compound repeated adjustments and resets adjustments when switching sources or clearing selection', async () => {
   const { user } = await renderAdjustmentSync()
   await user.click(
     await screen.findByRole('checkbox', {
       name: 'Select price for a from Upstream(7)',
     })
   )
+  const batchAmount = screen.getByRole('textbox', {
+    name: 'Batch adjustment amount',
+  })
+  await user.clear(batchAmount)
+  await user.type(batchAmount, '3')
   for (let i = 0; i < 2; i++) {
-    await user.click(
-      screen.getByRole('combobox', { name: 'Set selected prices' })
-    )
-    await user.click(
-      screen.getByRole('option', { name: 'Divide by exchange rate (÷ 7)' })
-    )
+    await user.click(screen.getByRole('button', { name: 'Lower the price' }))
   }
   await user.click(screen.getByRole('button', { name: 'Apply Sync' }))
+  // Lowering by 3% twice still applies -3% once: the adjustment is derived
+  // from the source quote instead of compounding.
   expect(
-    within(screen.getByRole('alertdialog')).getByText(/Per-request: \$1/)
+    within(screen.getByRole('alertdialog')).getByText(/Per-request: \$6.79/)
   ).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Cancel' }))
   await user.click(
@@ -944,31 +998,30 @@ it('does not compound repeated bulk conversion and resets adjustments when switc
     screen.getByRole('button', {
       name: 'Price adjustment for a from alternative',
     })
-  ).toHaveAttribute('title', 'Keep source price')
-  await user.click(
-    screen.getByRole('button', {
-      name: 'Price adjustment for a from alternative',
-    })
+  ).toHaveAttribute('title', 'Adjust price')
+  await user.clear(
+    screen.getByRole('textbox', { name: 'Batch adjustment amount' })
   )
-  await user.click(
-    screen.getByRole('menuitemradio', {
-      name: 'Multiply by exchange rate (× 7)',
-    })
+  await user.type(
+    screen.getByRole('textbox', { name: 'Batch adjustment amount' }),
+    '7'
   )
+  await user.click(screen.getByRole('button', { name: 'Raise the price' }))
   await user.click(screen.getByRole('button', { name: 'Clear selection' }))
-  expect(
-    screen.getByRole('combobox', { name: 'Set selected prices' })
-  ).toBeDisabled()
+  const keepButton = screen.getByRole('button', { name: 'Keep source price' })
+  expect(keepButton).toBeDisabled()
   await user.click(
     screen.getByRole('checkbox', {
       name: 'Select price for a from alternative',
     })
   )
+  // Highlighted before the draft amount is retyped, because a new selection
+  // always starts from the source quote.
   expect(
     screen.getByRole('button', {
       name: 'Price adjustment for a from alternative',
     })
-  ).toHaveAttribute('title', 'Keep source price')
+  ).toHaveAttribute('title', 'Adjust price')
 })
 
 it('allows matching prices to be selected and adjusted in the mobile list', async () => {
@@ -1001,16 +1054,24 @@ it('allows matching prices to be selected and adjusted in the mobile list', asyn
   })
   selector.focus()
   await user.keyboard('{Enter}')
-  await user.click(
-    screen.getByRole('menuitemradio', { name: 'Divide by exchange rate (÷ 7)' })
+  await user.clear(
+    screen.getByRole('textbox', { name: 'Batch adjustment amount' })
   )
+  await user.type(
+    screen.getByRole('textbox', { name: 'Batch adjustment amount' }),
+    '3'
+  )
+  await user.click(screen.getByRole('button', { name: 'Lower the price' }))
+  await user.keyboard('{Escape}')
   await user.click(screen.getByRole('button', { name: 'Apply Sync' }))
-  expect(screen.getByRole('alertdialog')).toHaveTextContent('Per-request: $1')
+  expect(screen.getByRole('alertdialog')).toHaveTextContent(
+    'Per-request: $6.79'
+  )
   await user.click(screen.getByRole('button', { name: 'Confirm Changes' }))
   await waitFor(() => expect(patch).toHaveBeenCalled())
 })
 
-it('blocks unsupported expressions until restored and disables conversion for invalid site rates', async () => {
+it('blocks unsupported expressions until the source price is restored', async () => {
   const { user } = await renderAdjustmentSync({
     custom: {
       current: {},
@@ -1032,9 +1093,17 @@ it('blocks unsupported expressions until restored and disables conversion for in
       name: 'Price adjustment for custom from Upstream(7)',
     })
   )
+  // The error only settles once the source price is kept, so look inside the
+  // open row menu's editor rather than the batch toolbar.
+  const rowEditor = screen.getByRole('textbox', {
+    name: 'Price adjustment for custom from Upstream(7)',
+  })
+  expect(rowEditor).toHaveValue('1')
+  const rowMenu = rowEditor.closest('[role="menu"]') as HTMLElement
   await user.click(
-    screen.getByRole('menuitemradio', { name: 'Divide by exchange rate (÷ 7)' })
+    within(rowMenu).getByRole('button', { name: 'Lower the price' })
   )
+  await user.keyboard('{Escape}')
   expect(screen.getByRole('alert')).toHaveTextContent(
     'This expression cannot be adjusted automatically.'
   )
@@ -1045,30 +1114,19 @@ it('blocks unsupported expressions until restored and disables conversion for in
     })
   )
   await user.click(
-    screen.getByRole('menuitemradio', { name: 'Keep source price' })
+    within(
+      screen
+        .getByRole('textbox', {
+          name: 'Price adjustment for custom from Upstream(7)',
+        })
+        .closest('[role="menu"]') as HTMLElement
+    ).getByRole('button', { name: 'Keep source price' })
   )
+  await user.keyboard('{Escape}')
   expect(screen.getByRole('button', { name: 'Apply Sync' })).toBeEnabled()
-  await act(async () =>
-    useSystemConfigStore.getState().setConfig({
-      currency: {
-        ...DEFAULT_CURRENCY_CONFIG,
-        quotaDisplayType: 'CNY',
-        usdExchangeRate: 0,
-      },
-    })
-  )
-  await user.click(
-    screen.getByRole('combobox', { name: 'Set selected prices' })
-  )
-  expect(
-    screen.getByRole('option', { name: /Divide by exchange rate/ })
-  ).toHaveAttribute('aria-disabled', 'true')
-  expect(
-    screen.getByRole('option', { name: 'Keep source price' })
-  ).not.toHaveAttribute('aria-disabled', 'true')
 })
 
-it('uses the custom currency rate and blocks an invalid rate after a conversion is selected', async () => {
+it('applies the site exchange rate from the adjustment editor', async () => {
   const { user } = await renderAdjustmentSync()
   await act(async () =>
     useSystemConfigStore.getState().setConfig({
@@ -1086,16 +1144,35 @@ it('uses the custom currency rate and blocks an invalid rate after a conversion 
       name: 'Select price for a from Upstream(7)',
     })
   )
+  const editor = screen.getByRole('button', {
+    name: 'Price adjustment for a from Upstream(7)',
+  })
+  await user.click(editor)
+  // Without a selection the batch toolbar is disabled, so the row editor reads
+  // the site exchange rate and lowers the source price with it.
+  const rowMenu = () =>
+    within(
+      screen
+        .getByRole('textbox', {
+          name: 'Price adjustment for a from Upstream(7)',
+        })
+        .closest('[role="menu"]') as HTMLElement
+    )
+  // The editor starts in percent mode; the exchange rate shortcut is a factor,
+  // so switch to the multiple/divisor reading first.
   await user.click(
+    rowMenu().getByRole('button', { name: 'Percentage adjustment' })
+  )
+  await user.click(rowMenu().getByRole('button', { name: '÷ 2' }))
+  await user.keyboard('{Escape}')
+  expect(
     screen.getByRole('button', {
       name: 'Price adjustment for a from Upstream(7)',
     })
-  )
-  await user.click(
-    screen.getByRole('menuitemradio', { name: 'Divide by exchange rate (÷ 2)' })
-  )
+  ).toHaveAttribute('title', '÷2')
   await user.click(screen.getByRole('button', { name: 'Apply Sync' }))
   const dialog = screen.getByRole('alertdialog')
+  // The source stays in USD; only the displayed CNY follows the site rate.
   expect(dialog).toHaveTextContent('Per-request: $3.5')
   expect(dialog).toHaveTextContent('Per-request: €7')
   await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
@@ -1109,23 +1186,28 @@ it('uses the custom currency rate and blocks an invalid rate after a conversion 
       },
     })
   )
-  expect(screen.getByRole('alert')).toHaveTextContent(
-    'A multiplier greater than zero is required.'
-  )
-  expect(screen.getByRole('button', { name: 'Apply Sync' })).toBeDisabled()
+  // An unusable site rate hides the shortcuts instead of offering a no-op.
   await user.click(
     screen.getByRole('button', {
       name: 'Price adjustment for a from Upstream(7)',
     })
   )
-  await user.click(
-    screen.getByRole('menuitemradio', { name: 'Keep source price' })
-  )
+  expect(screen.queryByRole('button', { name: '÷ 2' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '× 2' })).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('button', { name: '−600%' })
+  ).not.toBeInTheDocument()
+  expect(
+    rowMenu().getByRole('button', { name: 'Lower the price' })
+  ).toBeEnabled()
   expect(screen.getByRole('button', { name: 'Apply Sync' })).toBeEnabled()
 })
 
 it('shows a positive converted price below display precision without labeling it free', () => {
-  const adjusted = adjustSyncPrice({ model_price: 1e-10 }, 'divide', 1e7)
+  const adjusted = adjustSyncPrice(
+    { model_price: 1e-10 },
+    { mode: 'divide', amount: 1e10, percent: false }
+  )
   expect(adjusted.values).toBeDefined()
   expect(
     getSyncPriceLines(
@@ -1134,67 +1216,48 @@ it('shows a positive converted price below display precision without labeling it
       undefined,
       (value) => `$${value}`
     )
-  ).toEqual([{ label: 'Per-request', value: '$1e-17' }])
+  ).toEqual([{ label: 'Per-request', value: '$1.0000000000000001e-20' }])
 })
 
-it('adjusts a price from its source cell without expanding the model column or requiring prior selection', async () => {
+it('shows the adjusted source price in its own cell before any selection', async () => {
   const { user } = await renderAdjustmentSync()
   const button = await screen.findByRole('button', {
     name: 'Price adjustment for a from Upstream(7)',
   })
-  const row = button.closest('tr')
-  expect(row).not.toBeNull()
   expect(button.closest('td')).toHaveTextContent('$7')
-  expect(
-    screen.queryByRole('combobox', { name: /Price adjustment for/ })
-  ).not.toBeInTheDocument()
-  expect(screen.queryByText('Final saved price')).not.toBeInTheDocument()
+  // The row menu edits the source cell directly, so no checkbox is needed.
   await user.click(button)
+  const rowMenu = () =>
+    within(
+      screen
+        .getByRole('textbox', {
+          name: 'Price adjustment for a from Upstream(7)',
+        })
+        .closest('[role="menu"]') as HTMLElement
+    )
   expect(
-    screen.getByRole('menuitemradio', { name: 'Keep source price' })
-  ).toHaveAttribute('aria-checked', 'true')
+    rowMenu().getByRole('button', { name: 'Keep source price' })
+  ).toHaveAttribute('aria-pressed', 'true')
+  const amount = rowMenu().getByRole('textbox', {
+    name: 'Price adjustment for a from Upstream(7)',
+  })
+  await user.clear(amount)
+  await user.type(amount, '7')
+  expect(amount).toHaveValue('7')
+  await user.click(rowMenu().getByRole('button', { name: 'Lower the price' }))
   await user.keyboard('{Escape}')
-  expect(
-    screen.getByRole('checkbox', {
-      name: 'Select price for a from Upstream(7)',
-    })
-  ).not.toBeChecked()
-  expect(button).toHaveFocus()
+  expect(button).toHaveTextContent('-7%')
+  expect(button.closest('td')).toHaveTextContent('$6.51')
+  expect(screen.getByText('a').closest('td')).not.toHaveTextContent('-7%')
+  // Keeping the source price restores the untouched quote.
   await user.click(button)
-  await user.click(
-    screen.getByRole('menuitemradio', { name: 'Divide by exchange rate (÷ 7)' })
-  )
-  expect(
-    screen.getByRole('checkbox', {
-      name: 'Select price for a from Upstream(7)',
-    })
-  ).toBeChecked()
-  expect(button).toHaveTextContent('÷ 7')
-  expect(button.closest('td')).toHaveTextContent('$1')
-  expect(button.closest('td')).not.toHaveTextContent('$7')
-  expect(screen.getByText('a').closest('td')).not.toHaveTextContent('÷ 7')
-  expect(screen.queryByText('Final saved price')).not.toBeInTheDocument()
-  await user.click(button)
-  expect(
-    screen.getByRole('menuitemradio', { name: 'Divide by exchange rate (÷ 7)' })
-  ).toHaveAttribute('aria-checked', 'true')
-  await user.click(
-    screen.getByRole('menuitemradio', { name: 'Keep source price' })
-  )
+  await user.click(rowMenu().getByRole('button', { name: 'Keep source price' }))
+  await user.keyboard('{Escape}')
   expect(button.closest('td')).toHaveTextContent('$7')
-  expect(button).toHaveAttribute('title', 'Keep source price')
+  expect(button).toHaveAttribute('title', 'Adjust price')
 })
-
-it('applies multiply and divide shortcuts to selected models across filters without affecting later selections', async () => {
+it('applies a percentage batch adjustment to selected models across filters without affecting later selections', async () => {
   const { user } = await renderAdjustmentSync()
-  const multiply = screen.getByRole('button', {
-    name: 'Multiply by exchange rate (× 7)',
-  })
-  const divide = screen.getByRole('button', {
-    name: 'Divide by exchange rate (÷ 7)',
-  })
-  expect(multiply).toBeDisabled()
-  expect(divide).toBeDisabled()
   await user.click(
     await screen.findByRole('checkbox', {
       name: 'Select price for a from Upstream(7)',
@@ -1205,6 +1268,15 @@ it('applies multiply and divide shortcuts to selected models across filters with
       name: 'Select price for b from Upstream(7)',
     })
   )
+  // Percent mode reads the typed amount as a change, so 3 means 3%.
+  const batchAmount = screen.getByRole('textbox', {
+    name: 'Batch adjustment amount',
+  })
+  await user.clear(batchAmount)
+  await user.type(batchAmount, '3')
+  expect(
+    screen.getByRole('button', { name: 'Raise the price' })
+  ).toHaveTextContent('%')
   await user.type(screen.getByRole('textbox', { name: 'Search models' }), 'a')
   await waitFor(() =>
     expect(
@@ -1213,21 +1285,20 @@ it('applies multiply and divide shortcuts to selected models across filters with
       })
     ).not.toBeInTheDocument()
   )
-  await user.click(multiply)
+  await user.click(screen.getByRole('button', { name: 'Lower the price' }))
   expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
   expect(
     screen.getByRole('button', {
       name: 'Price adjustment for a from Upstream(7)',
     })
-  ).toHaveAttribute('title', 'Multiply by exchange rate (× 7)')
-  await user.click(divide)
-  await user.click(divide)
+  ).toHaveAttribute('title', '-3%')
+  await user.click(screen.getByRole('button', { name: 'Lower the price' }))
   await user.clear(screen.getByRole('textbox', { name: 'Search models' }))
   expect(
     await screen.findByRole('button', {
       name: 'Price adjustment for b from Upstream(7)',
     })
-  ).toHaveAttribute('title', 'Divide by exchange rate (÷ 7)')
+  ).toHaveAttribute('title', '-3%')
   await user.click(
     screen.getByRole('checkbox', {
       name: 'Select price for c from Upstream(7)',
@@ -1237,27 +1308,28 @@ it('applies multiply and divide shortcuts to selected models across filters with
     screen.getByRole('button', {
       name: 'Price adjustment for c from Upstream(7)',
     })
-  ).toHaveAttribute('title', 'Keep source price')
+  ).toHaveAttribute('title', 'Adjust price')
   await user.click(screen.getByRole('button', { name: 'Apply Sync' }))
   const dialog = screen.getByRole('alertdialog')
   expect(within(dialog).getByText('a').closest('tr')).toHaveTextContent(
-    'Per-request: $1'
+    'Per-request: $6.79'
   )
   expect(within(dialog).getByText('b').closest('tr')).toHaveTextContent(
-    'Input: $1'
+    'Input: $6.79'
   )
   expect(within(dialog).getByText('c').closest('tr')).toHaveTextContent(
     'Per-request: $21'
   )
 })
 
-it('disables both batch shortcuts when the configured exchange rate becomes invalid', async () => {
+it('hides the exchange rate shortcuts when the configured rate is invalid', async () => {
   const { user } = await renderAdjustmentSync()
   await user.click(
     await screen.findByRole('checkbox', {
       name: 'Select price for a from Upstream(7)',
     })
   )
+  expect(screen.getByRole('button', { name: '+600%' })).toBeInTheDocument()
   await act(async () =>
     useSystemConfigStore.getState().setConfig({
       currency: {
@@ -1268,9 +1340,8 @@ it('disables both batch shortcuts when the configured exchange rate becomes inva
     })
   )
   expect(
-    screen.getByRole('button', { name: /Multiply by exchange rate/ })
-  ).toBeDisabled()
-  expect(
-    screen.getByRole('button', { name: /Divide by exchange rate/ })
-  ).toBeDisabled()
+    screen.queryByRole('button', { name: '+600%' })
+  ).not.toBeInTheDocument()
+  // A percentage adjustment does not depend on the rate, so it stays usable.
+  expect(screen.getByRole('button', { name: 'Lower the price' })).toBeEnabled()
 })

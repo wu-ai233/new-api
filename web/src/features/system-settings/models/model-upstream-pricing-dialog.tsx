@@ -47,10 +47,11 @@ import type {
   PricingSyncValues,
   UpstreamChannel,
 } from '../types'
+import { PriceAdjustmentEditor } from './price-adjustment-editor'
 import {
   adjustSyncPrice,
-  getDefaultAdjustmentMultiplier,
-  parseAdjustmentMultiplier,
+  DEFAULT_PRICE_ADJUSTMENT,
+  type PriceAdjustment,
 } from './upstream-price-adjustment'
 import {
   getSyncExpressionPricing,
@@ -81,15 +82,14 @@ export function ModelUpstreamPricingDialog(
   const dialogCurrency = getSitePricingCurrency(currencyConfig) ?? undefined
 
   // Rewrites are derived from the immutable upstream quote plus the current
-  // multiplier, and any manual edit pins that dataset so the multiplier no
-  // longer overwrites what the administrator typed.
-  const [multiplierText, setMultiplierText] = useState(
-    getDefaultAdjustmentMultiplier(dialogCurrency ?? null)
-  )
+  // adjustment, and any manual edit pins that dataset so the adjustment no
+  // longer overwrites what the administrator typed. The dialog adjusts the
+  // amount in whichever mode is selected, so a percentage is the default.
+  const [adjustment, setAdjustment] = useState<PriceAdjustment>({
+    ...DEFAULT_PRICE_ADJUSTMENT,
+    percent: true,
+  })
   const [edits, setEdits] = useState<Record<string, PricingSyncValues>>({})
-  const multiplier = parseAdjustmentMultiplier(multiplierText)
-  const multiplierInvalid = !multiplier.valid
-  const baseFactor = dialogCurrency?.exchangeRate ?? 1
 
   const channelsQuery = useQuery({
     queryKey: ['ratio-sync', 'channels'],
@@ -131,9 +131,9 @@ export function ModelUpstreamPricingDialog(
   useEffect(() => {
     if (!props.open) return
     setEdits({})
-    setMultiplierText(getDefaultAdjustmentMultiplier(dialogCurrency ?? null))
-    // A fresh fetch is a new quote, so the multiplier starts over as well.
-  }, [props.open, dialogCurrency, fetchMutation.data])
+    setAdjustment({ ...DEFAULT_PRICE_ADJUSTMENT, percent: true })
+    // A fresh fetch is a new quote, so the adjustment starts over as well.
+  }, [props.open, fetchMutation.data])
 
   const modelPricing: PricingSyncModels[string] | undefined =
     fetchMutation.data?.prices[props.modelName]
@@ -249,55 +249,16 @@ export function ModelUpstreamPricingDialog(
 
         {modelPricing && (
           <>
-            <div className='flex flex-wrap items-center gap-2'>
-              <Label htmlFor='upstream-multiplier'>{t('Multiplier')}</Label>
-              <InputGroup className='w-32'>
-                <InputGroupInput
-                  id='upstream-multiplier'
-                  inputMode='decimal'
-                  placeholder='1'
-                  aria-invalid={multiplierInvalid}
-                  value={multiplierText}
-                  onChange={(event) => setMultiplierText(event.target.value)}
-                />
-              </InputGroup>
-              <div className='flex gap-1'>
-                <Button
-                  variant='outline'
-                  size='sm'
-                  disabled={multiplierInvalid}
-                  onClick={() =>
-                    setEdits(
-                      multipliedSources(
-                        modelPricing.upstreams,
-                        baseFactor * (multiplier.value ?? 1),
-                        edits
-                      )
-                    )
-                  }
-                >
-                  {t('Apply multiplier (× {{rate}})', {
-                    rate: String(multiplier.value ?? multiplierText),
-                  })}
-                </Button>
-                <Button
-                  variant='outline'
-                  size='sm'
-                  disabled={multiplierInvalid}
-                  onClick={() =>
-                    setEdits(
-                      multipliedSources(
-                        modelPricing.upstreams,
-                        baseFactor / (multiplier.value ?? 1),
-                        edits
-                      )
-                    )
-                  }
-                >
-                  {t('Apply multiplier (÷ {{rate}})', {
-                    rate: String(multiplier.value ?? multiplierText),
-                  })}
-                </Button>
+            <div className='flex flex-col gap-2'>
+              <PriceAdjustmentEditor
+                value={adjustment}
+                currency={dialogCurrency}
+                onChange={(next) => {
+                  setAdjustment(next)
+                  setEdits(adjustedSources(modelPricing.upstreams, next, edits))
+                }}
+              />
+              <div className='flex flex-wrap items-center gap-2'>
                 <Button
                   variant='ghost'
                   size='sm'
@@ -306,14 +267,12 @@ export function ModelUpstreamPricingDialog(
                 >
                   {t('Reset prices')}
                 </Button>
+                <p className='text-muted-foreground text-xs'>
+                  {t(
+                    'The adjustment rewrites every listed price. Editing a price by hand keeps it as typed.'
+                  )}
+                </p>
               </div>
-              <p className='text-muted-foreground w-full text-xs'>
-                {multiplierInvalid
-                  ? t('A multiplier greater than zero is required.')
-                  : t(
-                      'The multiplier rewrites every listed price. Editing a price by hand keeps it as typed.'
-                    )}
-              </p>
             </div>
 
             {sources.map((item, index) => {
@@ -356,16 +315,16 @@ export function ModelUpstreamPricingDialog(
   )
 }
 
-/** Applies one factor to every source, replacing earlier manual edits so the
- *  result is always the upstream quote multiplied once. */
-function multipliedSources(
+/** Applies one adjustment to every source, replacing earlier manual edits so
+ *  the result is always the upstream quote adjusted once. */
+function adjustedSources(
   upstreams: Record<string, PricingSyncValues>,
-  factor: number,
+  adjustment: PriceAdjustment,
   current: Record<string, PricingSyncValues>
 ): Record<string, PricingSyncValues> {
   const next: Record<string, PricingSyncValues> = { ...current }
   for (const [source, values] of Object.entries(upstreams)) {
-    const adjusted = adjustSyncPrice(values, 'multiply', factor)
+    const adjusted = adjustSyncPrice(values, adjustment)
     if (adjusted.values) next[source] = adjusted.values
   }
   return next

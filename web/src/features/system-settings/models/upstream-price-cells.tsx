@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils'
 
 import type { PricingSyncValues } from '../types'
 import { PriceAdjustmentSelect } from './price-adjustment-select'
+import { KEEP_PRICE_ADJUSTMENT } from './upstream-price-adjustment'
 import {
   getSyncPriceKind,
   getSyncPriceLines,
@@ -182,7 +183,7 @@ export function SyncSourcePriceCell(props: {
   const values = props.row.prices.upstreams[props.source]
   if (!values) return <span className='text-muted-foreground'>—</span>
   const selected = context.selectedSources[model] === props.source
-  const mode = selected ? (context.adjustments[model] ?? 'keep') : 'keep'
+  const mode = context.adjustments[model] ?? KEEP_PRICE_ADJUSTMENT
   const result = selected ? context.adjustedPrices[model] : undefined
   const same = sameSyncPrice(values, props.row.prices.current)
   const canSelect = !same || context.showUnchanged || selected
@@ -237,7 +238,6 @@ export function SyncSourcePriceCell(props: {
         </div>
         {canSelect && context.onAdjustPrices && (
           <PriceAdjustmentSelect
-            compact
             value={mode}
             currency={context.currency}
             disabled={context.isDisabled}
@@ -249,7 +249,7 @@ export function SyncSourcePriceCell(props: {
               if (!selected) {
                 context.onSelectPrices([{ model, source: props.source }])
               }
-              context.onAdjustPrices?.([model], next)
+              context.onAdjustPrices?.([model], next, props.source)
             }}
           />
         )}

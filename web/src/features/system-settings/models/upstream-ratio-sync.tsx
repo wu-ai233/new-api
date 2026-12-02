@@ -18,13 +18,12 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckSquare, RefreshCcw } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { ErrorState } from '@/components/error-state'
 import { Button } from '@/components/ui/button'
-import { ButtonGroup } from '@/components/ui/button-group'
 import {
   buildPricingChanges,
   getModelPricing,
@@ -67,9 +66,12 @@ import {
   OPENROUTER_CHANNEL_TYPE,
   OPENROUTER_ENDPOINT,
 } from './constants'
-import { PriceAdjustmentSelect } from './price-adjustment-select'
+import { PriceAdjustmentEditor } from './price-adjustment-editor'
 import {
   adjustSyncPrice,
+  describeAdjustment,
+  isPriceAdjustmentApplied,
+  KEEP_PRICE_ADJUSTMENT,
   type PriceAdjustment,
 } from './upstream-price-adjustment'
 import {
@@ -173,18 +175,17 @@ export function UpstreamRatioSync() {
           model,
           adjustSyncPrice(
             prices[model]?.upstreams[entry.source] ?? {},
-            entry.adjustment,
-            rate
+            entry.adjustment
           ),
         ])
       ),
-    [selections, prices, rate]
+    [selections, prices]
   )
   const hasAdjustmentErrors = Object.values(adjustedPrices).some(
     (result) => result.error
   )
-  const adjustedCount = Object.values(selections).filter(
-    (entry) => entry.adjustment !== 'keep'
+  const adjustedCount = Object.values(selections).filter((entry) =>
+    isPriceAdjustmentApplied(entry.adjustment)
   ).length
   const fetchMutation = useMutation({
     mutationFn: async (request: Parameters<typeof fetchUpstreamRatios>[0]) => {
@@ -304,7 +305,10 @@ export function UpstreamRatioSync() {
         for (const entry of selected) {
           if (!prices[entry.model]?.upstreams[entry.source]) continue
           if (next[entry.model]?.source === entry.source) continue
-          next[entry.model] = { source: entry.source, adjustment: 'keep' }
+          next[entry.model] = {
+            source: entry.source,
+            adjustment: KEEP_PRICE_ADJUSTMENT,
+          }
         }
         return next
       })
@@ -319,16 +323,23 @@ export function UpstreamRatioSync() {
     })
   }, [])
   const handleAdjustPrices = useCallback(
-    (models: string[], adjustment: PriceAdjustment) => {
+    (models: string[], adjustment: PriceAdjustment, source?: string) => {
       setSelections((previous) => {
         const next = { ...previous }
         for (const model of models) {
-          if (next[model]) next[model] = { ...next[model], adjustment }
+          const entry = next[model]
+          if (entry) {
+            next[model] = { ...entry, adjustment }
+          } else if (source && prices[model]?.upstreams[source]) {
+            // Adjusting from a source cell also selects that source, so one
+            // click both picks the quote and applies the change.
+            next[model] = { source, adjustment }
+          }
         }
         return next
       })
     },
-    []
+    [prices]
   )
   const handleApplySync = () => {
     if (!pricingBaseline || hasAdjustmentErrors) return
@@ -340,14 +351,9 @@ export function UpstreamRatioSync() {
       if (!row || !selected) return
       resolutions[model] = selected
       let adjustment = t('Keep source price')
-      if (entry.adjustment === 'divide') {
-        adjustment = t('Divide by exchange rate (÷ {{rate}})', {
-          rate: String(rate),
-        })
-      }
-      if (entry.adjustment === 'multiply') {
-        adjustment = t('Multiply by exchange rate (× {{rate}})', {
-          rate: String(rate),
+      if (isPriceAdjustmentApplied(entry.adjustment)) {
+        adjustment = t('Adjustment: {{adjustment}}', {
+          adjustment: describeAdjustment(entry.adjustment),
         })
       }
       conflicts.push({
@@ -387,25 +393,47 @@ export function UpstreamRatioSync() {
       handleServerError(error, t('Failed to sync prices'))
     }
   }
+  // The batch editor reads the typed amount as a percentage change by default
+  // and keeps that choice separate from the per-row values it applies.
+  const [batchMode, setBatchMode] = useState(true)
+  // Rows the batch editor targets, read inside the memoised handler so it does
+  // not need to be recreated whenever the selection changes.
+  const selectedModelsRef = useRef<string[]>([])
+  selectedModelsRef.current = Object.keys(selections)
+  const handleBatchAdjust = useCallback(
+    (next: PriceAdjustment) => {
+      // Only the rows the administrator has selected; a row picked by its own
+      // menu keeps whatever that row's editor applied.
+      handleAdjustPrices(selectedModelsRef.current, next)
+    },
+    [handleAdjustPrices]
+  )
   const isLoading =
     loadingBaseline || fetchMutation.isPending || syncMutation.isPending
   const selectedModels = Object.keys(selections)
-  const batchAdjustmentDisabled =
-    isLoading || selectedModels.length === 0 || rate === null
+  // What the selected rows apply, so typing an amount shows the same state in
+  // the editor even though it is not driven by the rows themselves.
+  const batchAdjustment =
+    selectedModels.length > 0
+      ? (selections[selectedModels[0]]?.adjustment ?? KEEP_PRICE_ADJUSTMENT)
+      : KEEP_PRICE_ADJUSTMENT
   return (
     <div className='flex h-full min-h-0 flex-col gap-3'>
-      <div className='flex shrink-0 flex-wrap items-center gap-2'>
-        <PriceAdjustmentSelect
-          value={null}
+      <div className='flex shrink-0 flex-wrap items-start gap-3'>
+        <PriceAdjustmentEditor
+          value={batchAdjustment}
+          percent={batchMode}
+          onPercentToggle={setBatchMode}
           currency={currency}
-          label={t('Set selected prices')}
-          disabled={isLoading || !Object.keys(selections).length}
-          onChange={(mode) => handleAdjustPrices(Object.keys(selections), mode)}
+          amountLabel={t('Batch adjustment amount')}
+          disabled={isLoading || !selectedModels.length}
+          onChange={handleBatchAdjust}
         />
-        <span className='text-muted-foreground text-xs'>
-          {exchangeRateSummary ??
-            t('A multiplier greater than zero is required.')}
-        </span>
+        {exchangeRateSummary && (
+          <span className='text-muted-foreground text-xs'>
+            {exchangeRateSummary}
+          </span>
+        )}
       </div>
       <div className='min-h-0 flex-1'>
         {fetchMutation.isError ? (
@@ -457,45 +485,9 @@ export function UpstreamRatioSync() {
           </span>
           {adjustedCount > 0 && (
             <span className='text-muted-foreground text-sm'>
-              {t('Exchange rate adjustments: {{count}}', {
-                count: adjustedCount,
-              })}
+              {t('Adjusted prices: {{count}}', { count: adjustedCount })}
             </span>
           )}
-          <ButtonGroup aria-label={t('Set selected prices')}>
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              className='tabular-nums'
-              disabled={batchAdjustmentDisabled}
-              aria-label={t('Multiply by exchange rate (× {{rate}})', {
-                rate: String(rate ?? '—'),
-              })}
-              title={t('Multiply by exchange rate (× {{rate}})', {
-                rate: String(rate ?? '—'),
-              })}
-              onClick={() => handleAdjustPrices(selectedModels, 'multiply')}
-            >
-              × {rate ?? '—'}
-            </Button>
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              className='tabular-nums'
-              disabled={batchAdjustmentDisabled}
-              aria-label={t('Divide by exchange rate (÷ {{rate}})', {
-                rate: String(rate ?? '—'),
-              })}
-              title={t('Divide by exchange rate (÷ {{rate}})', {
-                rate: String(rate ?? '—'),
-              })}
-              onClick={() => handleAdjustPrices(selectedModels, 'divide')}
-            >
-              ÷ {rate ?? '—'}
-            </Button>
-          </ButtonGroup>
           {Object.keys(selectedSources).length > 0 && (
             <Button
               variant='ghost'

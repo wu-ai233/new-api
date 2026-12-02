@@ -67,7 +67,11 @@ type UpstreamRatioSyncTableProps = {
   adjustments?: Record<string, PriceAdjustment>
   adjustedPrices?: Record<string, AdjustedSyncPrice>
   currency?: PricingCurrency | null
-  onAdjustPrices?: (models: string[], mode: PriceAdjustment) => void
+  onAdjustPrices?: (
+    models: string[],
+    mode: PriceAdjustment,
+    source?: string
+  ) => void
   toolbar?: ReactNode
   differences: DifferencesMap
   selectedSources: PricingSourceSelections

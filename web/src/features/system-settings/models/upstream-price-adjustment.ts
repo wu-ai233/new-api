@@ -12,7 +12,7 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 GNU Affero General Public License for more details.
 
 You should have received a copy of the GNU Affero General Public License
-along with this program. If not, see <https://www.gnu.org/licenses/>.
+along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
@@ -31,42 +31,115 @@ import {
 } from '@/features/pricing/lib/billing-expression/visual'
 
 import type { PricingSyncValues } from '../types'
+import { formatPricingNumber } from './pricing-format'
 
-export type PriceAdjustment = 'keep' | 'divide' | 'multiply'
+/**
+ * How a source price becomes the site price. `keep` leaves it untouched; the
+ * other modes pair an amount with a `percent` flag meaning "change by this many
+ * percent" instead of "multiply by this amount".
+ */
+export type PriceAdjustment = {
+  mode: 'keep' | 'multiply' | 'divide'
+  amount: number
+  percent: boolean
+}
+
 export type AdjustedSyncPrice =
   | { values: PricingSyncValues; error?: never }
   | { values?: never; error: string }
 
-// A multiplier such as "7.2", or several separated by × ÷ * / for a one-off
-// conversion, e.g. "7.2 × 1.5" or "7.2 ÷ 0.8".
-const MULTIPLIER_PATTERN = /^[\d.]+(?:\s*[×÷*/]\s*[\d.]+)*$/
-const MULTIPLIER_TERM_PATTERN = /([×÷*/])?\s*([\d.]+)/g
+/** Applies no change; the source quote is used as written. */
+export const KEEP_PRICE_ADJUSTMENT: PriceAdjustment = {
+  mode: 'keep',
+  amount: 1,
+  percent: false,
+}
 
 /**
- * Resolves the amount to multiply or divide by. The field allows typing and
- * clearing; the caller checks `valid` before applying the result.
+ * Default amount typed into the adjustment editor, in percent mode it reads as
+ * a 1% change.
  */
-export function parseAdjustmentMultiplier(text: string): {
-  value: number | null
-  valid: boolean
+export const DEFAULT_PRICE_ADJUSTMENT = {
+  mode: 'multiply',
+  amount: 1,
+  percent: true,
+} as const satisfies PriceAdjustment
+
+const PERCENT_SUFFIX = /%\s*$/
+
+/**
+ * Parses what an administrator typed. A trailing "%" marks a percentage
+ * change; a leading "+"/"-" is accepted as the direction, so "+3%" raises and
+ * "-3%" lowers. `amount` is always non-negative.
+ */
+export function parseAdjustmentAmount(text: string): {
+  amount: number | null
+  percent: boolean
+  direction: 'multiply' | 'divide'
 } {
   const trimmed = text.trim()
-  if (!trimmed || !MULTIPLIER_PATTERN.test(trimmed)) {
-    return { value: null, valid: false }
+  const percent = PERCENT_SUFFIX.test(trimmed)
+  const digits = trimmed.replace(PERCENT_SUFFIX, '').trim()
+  const direction = digits.startsWith('-') ? 'divide' : 'multiply'
+  const unsigned = digits.replace(/^[+-]/, '')
+  const amount = Number(unsigned)
+  const valid =
+    unsigned !== '' &&
+    /^[\d.]+$/.test(unsigned) &&
+    Number.isFinite(amount) &&
+    amount >= 0
+  return { amount: valid ? amount : null, percent, direction }
+}
+
+/** Builds an adjustment from a typed amount, direction and percent flag. */
+export function createPriceAdjustment(input: {
+  mode: PriceAdjustment['mode']
+  amount: number
+  percent: boolean
+}): PriceAdjustment {
+  if (input.mode === 'keep') return KEEP_PRICE_ADJUSTMENT
+  return {
+    mode: input.mode,
+    amount: Math.abs(input.amount),
+    percent: input.percent,
   }
-  let value = 1
-  let operator = '×'
-  for (const match of trimmed.matchAll(MULTIPLIER_TERM_PATTERN)) {
-    const amount = Number(match[2])
-    if (!Number.isFinite(amount)) return { value: null, valid: false }
-    if (operator === '÷' || operator === '/') value /= amount
-    else value *= amount
-    operator = match[1] ?? operator
+}
+
+/** Whether the adjustment changes any price. */
+export function isPriceAdjustmentApplied(adjustment: PriceAdjustment): boolean {
+  if (adjustment.mode === 'keep') return false
+  return getAdjustmentFactor(adjustment) !== 1
+}
+
+/**
+ * The factor source prices are multiplied by. A percentage amount of p raises
+ * the price by p% (factor 1 + p/100); dividing by a percentage lowers it by the
+ * same share.
+ */
+export function getAdjustmentFactor(adjustment: PriceAdjustment): number {
+  if (adjustment.mode === 'keep') return 1
+  const base = adjustment.percent
+    ? (100 + adjustment.amount) / 100
+    : adjustment.amount
+  if (adjustment.mode === 'multiply') return base
+  const decrease = adjustment.percent
+    ? (100 - adjustment.amount) / 100
+    : 1 / base
+  return decrease
+}
+
+/** Short label of what an adjustment does, e.g. `+3%`, `-3%`, `×7` or `÷7`. */
+export function describeAdjustment(adjustment: PriceAdjustment): string {
+  const amount = formatPricingNumber(adjustment.amount)
+  if (adjustment.percent) {
+    return `${adjustment.mode === 'divide' ? '-' : '+'}${amount}%`
   }
-  if (!Number.isFinite(value) || value <= 0) {
-    return { value: null, valid: false }
-  }
-  return { value, valid: true }
+  return `${adjustment.mode === 'divide' ? '÷' : '×'}${amount}`
+}
+
+/** The amount shown in the editor's input field. */
+export function getAdjustmentAmountText(adjustment: PriceAdjustment): string {
+  return formatPricingNumber(adjustment.amount)
 }
 
 /** The rate a site uses when it has no pricing currency of its own. */
@@ -76,17 +149,29 @@ export function getDefaultAdjustmentMultiplier(
   currency: PricingCurrency | null
 ): string {
   if (!isValidPricingCurrency(currency)) return String(DEFAULT_ADJUSTMENT_RATE)
-  return String(currency.exchangeRate)
+  return formatPricingNumber(currency.exchangeRate)
+}
+
+/**
+ * The exchange rate expressed as an adjustment. In percent mode a rate of 7.2
+ * becomes a 620% increase.
+ */
+export function getCurrencyAdjustment(
+  currency: PricingCurrency | null,
+  percent: boolean
+): number | null {
+  if (!isValidPricingCurrency(currency)) return null
+  return percent ? (currency.exchangeRate - 1) * 100 : currency.exchangeRate
 }
 
 // Always derive from the immutable upstream quote, never from a previous result.
 export function adjustSyncPrice(
   values: PricingSyncValues,
-  mode: PriceAdjustment,
-  rate: number | null
+  adjustment: PriceAdjustment
 ): AdjustedSyncPrice {
-  if (mode === 'keep') return { values }
-  if (rate === null || !Number.isFinite(rate) || rate <= 0) {
+  if (adjustment.mode === 'keep') return { values }
+  const factor = getAdjustmentFactor(adjustment)
+  if (!Number.isFinite(factor) || factor <= 0) {
     return { error: 'A multiplier greater than zero is required.' }
   }
   const adjusted = { ...values }
@@ -95,7 +180,7 @@ export function adjustSyncPrice(
       typeof values.model_price === 'number' ? 'model_price' : 'model_ratio'
     const amount = values[field]
     if (typeof amount !== 'number') return { error: 'Unset price' }
-    const price = adjustPriceAmount(amount, mode, rate)
+    const price = scalePriceAmount(amount, factor)
     if (price === null) {
       return { error: 'The adjusted price is outside the supported range.' }
     }
@@ -122,13 +207,13 @@ export function adjustSyncPrice(
       continue
     }
     if (node.kind === 'binary' && node.operator === '*') {
-      const factor = [node.left, node.right].find(
+      const requestFactor = [node.left, node.right].find(
         (candidate) =>
           (candidate.kind === 'variable' && candidate.name === 'image_count') ||
           compiled.requestRules.some((rule) => rule.node === candidate)
       )
-      if (!factor) return unsupported
-      stack.push(factor === node.left ? node.right : node.left)
+      if (!requestFactor) return unsupported
+      stack.push(requestFactor === node.left ? node.right : node.left)
       continue
     }
     if (node.kind !== 'call' || node.name !== 'tier') return unsupported
@@ -140,14 +225,14 @@ export function adjustSyncPrice(
     if (!document || document.root.kind !== 'tier') return unsupported
     const tier = document.root
     if (tier.billingUnit === 'request') {
-      const price = adjustPriceAmount(Number(tier.fixedPrice), mode, rate)
+      const price = scalePriceAmount(Number(tier.fixedPrice), factor)
       if (price === null) {
         return { error: 'The adjusted price is outside the supported range.' }
       }
       tier.fixedPrice = String(price)
     } else {
       for (const entry of tier.prices) {
-        const price = adjustPriceAmount(Number(entry.value), mode, rate)
+        const price = scalePriceAmount(Number(entry.value), factor)
         if (price === null) {
           return { error: 'The adjusted price is outside the supported range.' }
         }
@@ -174,12 +259,8 @@ export function adjustSyncPrice(
   return { values: adjusted }
 }
 
-function adjustPriceAmount(
-  amount: number,
-  mode: PriceAdjustment,
-  rate: number
-): number | null {
-  const price = mode === 'divide' ? amount / rate : amount * rate
+function scalePriceAmount(amount: number, factor: number): number | null {
+  const price = amount * factor
   if (
     !Number.isFinite(amount) ||
     amount < 0 ||

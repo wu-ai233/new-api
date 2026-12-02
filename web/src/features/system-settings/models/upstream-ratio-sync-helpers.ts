@@ -266,7 +266,11 @@ export type SyncPriceSelectionContext = {
   adjustedPrices: Record<string, AdjustedSyncPrice>
   currency: PricingCurrency | null
   showUnchanged: boolean
-  onAdjustPrices?: (models: string[], mode: PriceAdjustment) => void
+  onAdjustPrices?: (
+    models: string[],
+    mode: PriceAdjustment,
+    source?: string
+  ) => void
   isDisabled: boolean
   onSelectPrices: (selections: PricingSourceSelection[]) => void
   onUnselectPrices: (models: string[]) => void
