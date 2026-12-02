@@ -128,6 +128,7 @@ import {
   createServerError,
   getServerErrorMessage,
 } from '@/lib/server-error-message'
+import { getKnownGroupLabelKey } from '@/lib/group-label'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -804,11 +805,15 @@ export function ChannelMutateDrawer({
   const groupOptions = useMemo(() => {
     if (!groupsData?.data) return []
     const allGroups = new Set([...groupsData.data, ...(currentGroups || [])])
-    return [...allGroups].map((group) => ({
-      value: group,
-      label: group,
-    }))
-  }, [groupsData, currentGroups])
+    return [...allGroups].map((group) => {
+      // The channel stores the group key; only its option text is translated.
+      const labelKey = getKnownGroupLabelKey(group)
+      return {
+        value: group,
+        label: labelKey ? t(labelKey) : group,
+      }
+    })
+  }, [groupsData, currentGroups, t])
 
   // Parse current models as array
   const currentModelsArray = useMemo(

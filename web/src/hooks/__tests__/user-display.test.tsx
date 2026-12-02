@@ -34,14 +34,14 @@ function userWithGroup(group: string) {
 describe('useUserDisplay group label', () => {
   beforeAll(() => {
     i18next.addResourceBundle('en', 'translation', {
-      'Default group': 'Default group',
+      'Default group': 'Default',
       User: 'User',
     })
   })
 
   it('shows the translated label for the built-in default group', () => {
     const { result } = renderHook(() => useUserDisplay(userWithGroup('default')))
-    expect(result.current.groupLabel).toBe('Default group')
+    expect(result.current.groupLabel).toBe('Default')
   })
 
   it('keeps a custom group name because that key belongs to the administrator', () => {

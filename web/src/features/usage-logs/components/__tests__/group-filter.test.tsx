@@ -126,10 +126,12 @@ it('loads personal groups and filters choices without submitting until Search', 
   const router = await renderFilter()
   const input = screen.getByRole('combobox', { name: 'Group' })
   await userEvent.click(input)
-  expect(await screen.findByRole('option', { name: 'default' })).toBeVisible()
+  expect(
+    await screen.findByRole('option', { name: 'Default group' })
+  ).toBeVisible()
   await userEvent.type(input, 'prem')
   expect(
-    screen.queryByRole('option', { name: 'default' })
+    screen.queryByRole('option', { name: 'Default group' })
   ).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('option', { name: 'premium' }))
   expect(input).toHaveValue('premium')
@@ -158,9 +160,10 @@ it('confirms a keyboard choice before Enter submits the selected group', async (
   const router = await renderFilter()
   const input = screen.getByRole('combobox', { name: 'Group' })
   await userEvent.click(input)
-  await screen.findByRole('option', { name: 'default' })
+  await screen.findByRole('option', { name: 'Default group' })
   await userEvent.keyboard('{ArrowDown}{Enter}')
-  expect(input).toHaveValue('default')
+  // The translated label is shown, but the stored key is still submitted.
+  expect(input).toHaveValue('Default group')
   expect(input).toHaveAttribute('aria-expanded', 'false')
   expect(router.state.location.search).not.toHaveProperty('group')
   await userEvent.keyboard('{Enter}')
@@ -210,7 +213,9 @@ it('keeps a selected group visible on focus and can clear it without choosing an
   const input = screen.getByRole('combobox', { name: 'Group' })
   await userEvent.click(input)
   expect(input).toHaveValue('premium')
-  expect(await screen.findByRole('option', { name: 'default' })).toBeVisible()
+  expect(
+    await screen.findByRole('option', { name: 'Default group' })
+  ).toBeVisible()
   await userEvent.clear(input)
   await userEvent.keyboard('{Enter}')
   await waitFor(() =>

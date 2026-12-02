@@ -30,6 +30,7 @@ import {
 } from '@/components/data-table'
 import { useMediaQuery } from '@/hooks'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
+import { getKnownGroupLabelKey } from '@/lib/group-label'
 import {
   createServerError,
   requireServerSuccess,
@@ -245,10 +246,15 @@ export function UsersTable() {
           {
             columnId: 'group',
             title: t('User Group'),
-            options: (groupsData?.data ?? []).map((group) => ({
-              label: group,
-              value: group,
-            })),
+            options: (groupsData?.data ?? []).map((group) => {
+              // The filter matches on the stored key; only its label is
+              // translated.
+              const labelKey = getKnownGroupLabelKey(group)
+              return {
+                label: labelKey ? t(labelKey) : group,
+                value: group,
+              }
+            }),
             singleSelect: true,
           },
         ],

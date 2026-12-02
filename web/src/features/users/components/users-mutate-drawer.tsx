@@ -75,6 +75,7 @@ import {
 } from '@/lib/admin-permissions'
 import { getCurrencyDisplay, getCurrencyLabel } from '@/lib/currency'
 import { formatQuota, parseQuotaFromDollars } from '@/lib/format'
+import { getKnownGroupLabelKey } from '@/lib/group-label'
 import { handleServerError } from '@/lib/handle-server-error'
 import { accountPasswordSchema } from '@/lib/password-policy'
 import { ROLE } from '@/lib/roles'
@@ -437,10 +438,15 @@ export function UsersMutateDrawer({
                         <FormLabel>{t('Group')}</FormLabel>
                         <FormControl>
                           <Combobox
-                            options={groups.map((group) => ({
-                              value: group,
-                              label: group,
-                            }))}
+                            options={groups.map((group) => {
+                              // The form stores the group key; only the option
+                              // text is translated.
+                              const labelKey = getKnownGroupLabelKey(group)
+                              return {
+                                value: group,
+                                label: labelKey ? t(labelKey) : group,
+                              }
+                            })}
                             onValueChange={field.onChange}
                             value={field.value}
                             className='w-full'

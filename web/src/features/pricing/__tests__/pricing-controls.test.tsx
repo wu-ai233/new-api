@@ -226,6 +226,25 @@ describe('pricing controls', () => {
     }
   )
 
+  it('labels the default group filter while keeping its stored key', () => {
+    render(
+      <PricingSidebar
+        {...toolbarProps()}
+        groups={['default', 'my-custom-group']}
+        groupRatios={{ default: 1, 'my-custom-group': 2 }}
+        models={[]}
+      />
+    )
+
+    // The built-in default group is translated; a custom group keeps its name.
+    expect(
+      screen.getByRole('button', { name: /^Default group/ })
+    ).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: /^my-custom-group/ })
+    ).toBeVisible()
+  })
+
   it('counts each model once per filter and updates counts when the catalog changes', () => {
     const props = toolbarProps()
     const base: PricingModel = {

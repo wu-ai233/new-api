@@ -27,6 +27,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
+import { getKnownGroupLabelKey } from '@/lib/group-label'
 import { getLobeIcon } from '@/lib/lobe-icon'
 import { cn } from '@/lib/utils'
 
@@ -200,11 +201,16 @@ export const PricingSidebar = memo(function PricingSidebar(
       value: FILTER_ALL,
       label: t('All Groups'),
     },
-    ...props.groups.map((group) => ({
-      value: group,
-      label: group,
-      suffix: formatGroupRatio(props.groupRatios?.[group]),
-    })),
+    ...props.groups.map((group) => {
+      // The filter value stays the stored group key; only the chip text is
+      // translated.
+      const labelKey = getKnownGroupLabelKey(group)
+      return {
+        value: group,
+        label: labelKey ? t(labelKey) : group,
+        suffix: formatGroupRatio(props.groupRatios?.[group]),
+      }
+    }),
   ]
 
   const quotaOptions: FilterOption[] = [
