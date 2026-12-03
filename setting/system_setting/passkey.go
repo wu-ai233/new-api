@@ -27,11 +27,22 @@ type PasskeySettings struct {
 var ErrPasskeyRPIDInvalid = errors.New("Invalid Passkey domain. Enter a domain without a scheme, port, path or wildcard.")
 var ErrPasskeyRPIDUnavailable = errors.New("This Passkey domain is not available on this website. Use its original website or another verification method.")
 
+// PasskeyDisplayNameOptionKey is the flat option key the settings API writes.
+const PasskeyDisplayNameOptionKey = "passkey.rp_display_name"
+
 // PasskeySettingsSnapshot includes the effective defaults without sharing a
 // mutable settings pointer with a WebAuthn ceremony.
 func PasskeySettingsSnapshot() PasskeySettings {
 	common.OptionMapRWMutex.RLock()
 	settings, serverAddress := defaultPasskeySettings, ServerAddress
+	// A saved custom name is stored as a flat option key rather than in the
+	// registered config struct, so InitOptionMap seeds the default here and
+	// only LoadOptionsFromDatabase can apply a stored value to the struct.
+	// Reading the live option keeps the configured name effective after the
+	// periodic option sync overwrites the in-memory copy.
+	if displayName, ok := common.OptionMap[PasskeyDisplayNameOptionKey]; ok && strings.TrimSpace(displayName) != "" {
+		settings.RPDisplayName = displayName
+	}
 	common.OptionMapRWMutex.RUnlock()
 	return settings.WithDefaults(serverAddress)
 }
