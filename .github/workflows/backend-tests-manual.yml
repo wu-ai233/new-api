@@ -1,0 +1,61 @@
+name: Backend tests (manual)
+
+# Runs backend tests on demand from the Actions tab. It never builds or pushes
+# an image, so it can be used to check a change without touching the release
+# pipeline in cny-image.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Package pattern to test
+        required: false
+        default: './controller'
+      run:
+        description: -run pattern, blank to run every test in the package
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GOWORK: 'off'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Set up Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            relaykit/go.sum
+            tokenkit/go.sum
+            pluginkit/go.sum
+
+      - name: Create frontend embed placeholder
+        run: |
+          mkdir -p web/dist
+          touch web/dist/index.html
+
+      - name: Run tests
+        env:
+          PACKAGE: ${{ inputs.package }}
+          RUN_PATTERN: ${{ inputs.run }}
+        run: |
+          if [ -n "$RUN_PATTERN" ]; then
+            go test "$PACKAGE" -run "$RUN_PATTERN" -v
+          else
+            go test "$PACKAGE" -v
+          fi
