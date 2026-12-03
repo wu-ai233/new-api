@@ -123,17 +123,52 @@ test('keeps Gemini cache reading separate from storage charges', () => {
   expect(onBillingExprChange).not.toHaveBeenCalled()
 })
 
+test('opens a synced cache write price as custom instead of guessing a duration', () => {
+  render(
+    <TieredPricingEditor
+      modelName='claude-sonnet-4'
+      billingExpr='tier("base", p * 4 + c * 20 + cr * 0.4 + cc * 3)'
+      requestRuleExpr=''
+      onBillingExprChange={vi.fn()}
+      onRequestRuleExprChange={vi.fn()}
+    />
+  )
+  expect(screen.getByRole('button', { name: 'Custom' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  )
+  expect(
+    screen.getByRole('textbox', { name: 'Standard cache write price' })
+  ).toHaveValue('3')
+  expect(
+    screen.queryByRole('textbox', { name: /Cache create \((5m|1h)\) price/ })
+  ).not.toBeInTheDocument()
+})
+
 test('estimates GPT cache writes with matching durations and excludes hidden values after changing models', () => {
   const props = {
-    billingExpr: 'tier("base", p * 4 + c * 20 + cr * 0.4 + cc * 5)',
+    billingExpr: 'tier("base", p * 4 + c * 20 + cr * 0.4)',
     requestRuleExpr: '',
     onBillingExprChange: vi.fn(),
     onRequestRuleExprChange: vi.fn(),
   }
   const view = render(<TieredPricingEditor {...props} modelName='gpt-model' />)
+  // Name-based GPT cache writes need their 30-minute and 12-hour prices before
+  // the estimator can bill either duration.
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'Cache create (30m) price' }),
+    { target: { value: '5' } }
+  )
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'Cache create (12h) price' }),
+    { target: { value: '10' } }
+  )
   const estimator = within(
     screen.getByRole('group', { name: 'Token estimator' })
   )
+  fireEvent.change(estimator.getByRole('spinbutton', { name: 'Input tokens' }), {
+    target: { value: '1000' },
+  })
   fireEvent.change(
     estimator.getByRole('spinbutton', { name: 'Cache Write (30m)' }),
     {
@@ -146,7 +181,7 @@ test('estimates GPT cache writes with matching durations and excludes hidden val
       target: { value: '1000' },
     }
   )
-  expect(estimator.getByText(/Estimated cost/)).toHaveTextContent('$0.015')
+  expect(estimator.getByText(/Estimated cost/)).toHaveTextContent('$0.004')
   expect(estimator.queryByLabelText('Cache Write (1h)')).not.toBeInTheDocument()
 
   view.rerender(<TieredPricingEditor {...props} modelName='claude-model' />)
@@ -155,12 +190,9 @@ test('estimates GPT cache writes with matching durations and excludes hidden val
     'true'
   )
   expect(
-    estimator.getByRole('spinbutton', { name: 'Cache Write (5m)' })
-  ).toHaveValue(1000)
-  expect(
     estimator.queryByLabelText('Cache Write (12h)')
   ).not.toBeInTheDocument()
-  expect(estimator.getByText(/Estimated cost/)).toHaveTextContent('$0.005')
+  expect(estimator.getByText(/Estimated cost/)).toHaveTextContent('$0.004')
 })
 
 test('selects cache categories with the keyboard without adding prices until enabled', async () => {

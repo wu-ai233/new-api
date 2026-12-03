@@ -742,7 +742,7 @@ function CostEstimator({
   const billingTime = useBillingTime(effectiveExpr)
   const [promptTokens, setPromptTokens] = useState(0)
   const [completionTokens, setCompletionTokens] = useState(0)
-  const [extras, setExtras] = useState<ExtraTokenValues>({
+  const [extras] = useState<ExtraTokenValues>({
     cacheReadTokens: 0,
     cacheCreateTokens: 0,
     cacheCreate1hTokens: 0,
@@ -764,8 +764,31 @@ function CostEstimator({
     usedVariables.has(variable.key)
   )
   const cacheMode = getCachePricingMode(usedVariables, modelName)
+  // The estimator only counts categories the chosen cache method prices. The
+  // categories are tracked with the counts they were entered under, so changing
+  // model or cache method starts a fresh estimate instead of dropping input.
+  const extraCategoryKey = [...usedVariables]
+    .filter((variable) => variable === 'cr' || variable.startsWith('cc'))
+    .sort()
+    .join(',')
+  const [extraCounts, setExtraCounts] = useState(() => ({
+    key: extraCategoryKey,
+    extras,
+  }))
+  if (extraCounts.key !== extraCategoryKey) {
+    setExtraCounts({
+      key: extraCategoryKey,
+      extras: {
+        ...extras,
+        cacheReadTokens: 0,
+        cacheCreateTokens: 0,
+        cacheCreate1hTokens: 0,
+        cacheCreate12hTokens: 0,
+      },
+    })
+  }
   const activeExtras = useMemo(() => {
-    const values = { ...extras }
+    const values = { ...extraCounts.extras }
     for (const variable of BILLING_EXTRA_VARS) {
       if (
         variable.field &&
@@ -779,7 +802,7 @@ function CostEstimator({
       }
     }
     return values
-  }, [extras, cacheMode, usesExtras])
+  }, [extraCounts.extras, cacheMode, usesExtras])
 
   const tokens = useMemo(() => {
     const values = buildEstimatorTokens(
@@ -901,7 +924,11 @@ function CostEstimator({
               'Tokens'
             ) as keyof ExtraTokenValues
             return (
-              <div key={variable.key} className='space-y-1'>
+              // A count belongs to the category it was entered under.
+              <div
+                key={`${extraCategoryKey}:${variable.key}`}
+                className='space-y-1'
+              >
                 <Label
                   htmlFor={`${inputId}-${variable.key}`}
                   className='text-xs'
@@ -911,11 +938,11 @@ function CostEstimator({
                 <DraftNumberInput
                   id={`${inputId}-${variable.key}`}
                   min={0}
-                  value={extras[stateKey]}
+                  value={extraCounts.extras[stateKey]}
                   onValueChange={(value) =>
-                    setExtras((prev) => ({
-                      ...prev,
-                      [stateKey]: value,
+                    setExtraCounts((previous) => ({
+                      ...previous,
+                      extras: { ...previous.extras, [stateKey]: value },
                     }))
                   }
                 />

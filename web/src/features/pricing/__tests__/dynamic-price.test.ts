@@ -67,8 +67,8 @@ test.each([
     ' + cc * 5 + cc1h * 8',
     ['Cache Write (5m)', 'Cache Write (1h)'],
   ],
-  ['gpt-model', ' + cc * 5', ['Cache Write (30m)']],
-  ['claude-model', ' + cc * 0', ['Cache Write (5m)']],
+  ['gpt-model', ' + cc * 5', ['Cache Write']],
+  ['claude-model', ' + cc * 0', ['Cache Write']],
   ['gemini-model', '', []],
   ['alias-model', ' + cc * 5', ['Cache Write']],
   [

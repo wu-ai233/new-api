@@ -82,9 +82,9 @@ export function getCachePricingMode(
     return modelMode && modelMode !== 'claude' ? 'custom' : 'claude'
   }
   if (gptWrite) return modelMode && modelMode !== 'gpt' ? 'custom' : 'gpt'
-  if (used.has('cc')) {
-    return modelMode === 'gpt' || modelMode === 'claude' ? modelMode : 'custom'
-  }
+  // A plain cache-write price is stored the same way for every model, so the
+  // name alone must not turn it into a 30-minute or 5-minute labelled write.
+  if (used.has('cc')) return 'custom'
   return modelMode ?? 'generic'
 }
 
