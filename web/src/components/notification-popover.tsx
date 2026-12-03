@@ -52,7 +52,13 @@ interface AnnouncementItem {
   publishDate?: string | Date
 }
 
+interface NotificationBellButtonProps {
+  unreadCount: number
+  className?: string
+}
+
 interface NotificationPopoverProps {
+  /** Whether the panel is open; the page owns this so it can reset on logout. */
   open: boolean
   onOpenChange: (open: boolean) => void
   unreadCount: number
@@ -287,90 +293,98 @@ function AnnouncementsContent({
   )
 }
 
-/**
- * Notification popover with Notice and Announcements tabs
- */
-export function NotificationPopover({
-  open,
-  onOpenChange,
-  unreadCount,
-  activeTab,
-  onTabChange,
-  notice,
-  announcements,
-  loading,
-  className,
-}: NotificationPopoverProps) {
+/** Bell button shared by every header. */
+function NotificationBell(props: NotificationBellButtonProps) {
   const { t } = useTranslation()
   return (
-    <Popover open={open} onOpenChange={onOpenChange}>
+    <Button
+      variant='ghost'
+      size='icon'
+      className={cn('relative size-9', props.className)}
+      aria-label={t('Notifications')}
+    >
+      <Bell className='size-[1.2rem]' />
+      {props.unreadCount > 0 ? (
+        <Badge
+          variant='destructive'
+          className='absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center px-1 text-[10px] font-semibold tabular-nums'
+        >
+          {props.unreadCount > 99 ? '99+' : props.unreadCount}
+        </Badge>
+      ) : null}
+    </Button>
+  )
+}
+
+/**
+ * Notification popover with Notice and Announcements tabs, opened straight
+ * from its own bell.
+ */
+export function NotificationPopover(props: NotificationPopoverProps) {
+  const { t } = useTranslation()
+  return (
+    <Popover open={props.open} onOpenChange={props.onOpenChange}>
       <PopoverTrigger
         render={
-          <Button
-            variant='ghost'
-            size='icon'
-            className={cn('relative size-9', className)}
-            aria-label={t('Notifications')}
+          <NotificationBell
+            unreadCount={props.unreadCount}
+            className={props.className}
           />
         }
-      >
-        <Bell className='size-[1.2rem]' />
-        {unreadCount > 0 ? (
-          <Badge
-            variant='destructive'
-            className='absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center px-1 text-[10px] font-semibold tabular-nums'
-          >
-            {unreadCount > 99 ? '99+' : unreadCount}
-          </Badge>
-        ) : null}
-      </PopoverTrigger>
+      />
 
-      <PopoverContent
-        align='end'
-        sideOffset={8}
-        className='w-[min(26rem,calc(100vw-1rem))] gap-3 p-3'
-      >
-        <PopoverHeader className='gap-1 px-1'>
-          <PopoverTitle>{t('System Announcements')}</PopoverTitle>
-          <p className='text-muted-foreground text-xs'>
-            {t('Latest platform updates and notices')}
-          </p>
-        </PopoverHeader>
-
-        <Tabs
-          value={activeTab}
-          onValueChange={onTabChange as (value: string) => void}
+      {props.open ? (
+        <PopoverContent
+          align='end'
+          sideOffset={8}
+          className='w-[min(26rem,calc(100vw-1rem))] gap-3 p-3'
         >
-          <TabsList className='grid w-full grid-cols-2'>
-            <TabsTrigger value='notice' className='gap-1.5'>
-              <Bell className='size-3.5' />
-              {t('Notice')}
-            </TabsTrigger>
-            <TabsTrigger value='announcements' className='gap-1.5'>
-              <Megaphone className='size-3.5' />
-              {t('Timeline')}
-            </TabsTrigger>
-          </TabsList>
+          <PopoverHeader className='gap-1 px-1'>
+            <PopoverTitle>{t('System Announcements')}</PopoverTitle>
+            <p className='text-muted-foreground text-xs'>
+              {t('Latest platform updates and notices')}
+            </p>
+          </PopoverHeader>
 
-          <TabsContent value='notice' className='mt-2'>
-            <NoticeContent notice={notice} loading={loading} t={t} />
-          </TabsContent>
+          <Tabs
+            value={props.activeTab}
+            onValueChange={props.onTabChange as (value: string) => void}
+          >
+            <TabsList className='grid w-full grid-cols-2'>
+              <TabsTrigger value='notice' className='gap-1.5'>
+                <Bell className='size-3.5' />
+                {t('Notice')}
+              </TabsTrigger>
+              <TabsTrigger value='announcements' className='gap-1.5'>
+                <Megaphone className='size-3.5' />
+                {t('Timeline')}
+              </TabsTrigger>
+            </TabsList>
 
-          <TabsContent value='announcements' className='mt-2'>
-            <AnnouncementsContent
-              announcements={announcements}
-              loading={loading}
-              t={t}
-            />
-          </TabsContent>
-        </Tabs>
+            <TabsContent value='notice' className='mt-2'>
+              <NoticeContent
+                notice={props.notice}
+                loading={props.loading}
+                t={t}
+              />
+            </TabsContent>
 
-        <div className='flex justify-end'>
-          <Button size='sm' onClick={() => onOpenChange(false)}>
-            {t('Close')}
-          </Button>
-        </div>
-      </PopoverContent>
+            <TabsContent value='announcements' className='mt-2'>
+              <AnnouncementsContent
+                announcements={props.announcements}
+                loading={props.loading}
+                t={t}
+              />
+            </TabsContent>
+          </Tabs>
+
+          <div className='flex justify-end'>
+            <Button size='sm' onClick={() => props.onOpenChange(false)}>
+              {t('Close')}
+            </Button>
+          </div>
+        </PopoverContent>
+      ) : null}
     </Popover>
   )
 }

@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 const translate = vi.hoisted(() => vi.fn((key: string) => key))
@@ -32,8 +32,17 @@ vi.mock('@/components/language-switcher', () => ({
 }))
 
 vi.mock('@/components/notification-popover', () => ({
-  NotificationPopover: (props: { className?: string }) => (
-    <button type='button' className={props.className}>
+  NotificationPopover: (props: {
+    className?: string
+    open?: boolean
+    onOpenChange: (open: boolean) => void
+  }) => (
+    <button
+      type='button'
+      className={props.className}
+      data-expanded={String(Boolean(props.open))}
+      onClick={() => props.onOpenChange(!props.open)}
+    >
       notifications
     </button>
   ),
@@ -59,17 +68,21 @@ vi.mock('@/features/system-update/system-update-action', () => ({
   SystemUpdateAction: () => null,
 }))
 
+// Mirrors the real hook so the mocked bell can report its own open state.
 vi.mock('@/hooks/use-notifications', () => ({
-  useNotifications: () => ({
-    popoverOpen: false,
-    setPopoverOpen: () => undefined,
-    unreadCount: 0,
-    activeTab: 'notice',
-    setActiveTab: () => undefined,
-    notice: null,
-    announcements: [],
-    loading: false,
-  }),
+  useNotifications: () => {
+    const [open, setOpen] = useState(false)
+    return {
+      popoverOpen: open,
+      setPopoverOpen: (next: boolean) => setOpen(next),
+      unreadCount: 0,
+      activeTab: 'notice',
+      setActiveTab: () => undefined,
+      notice: '',
+      announcements: [],
+      loading: false,
+    }
+  },
 }))
 
 vi.mock('@/hooks/use-top-nav-links', () => ({
@@ -138,27 +151,35 @@ vi.mock('@/components/layout/components/header', () => ({
 
 import { AppHeader } from '../components/app-header'
 
-function notificationsTrigger(className: string) {
-  return screen
-    .getAllByRole('button', { name: 'notifications' })
-    .find((button) => button.className.includes(className))
-}
-
 describe('app header actions', () => {
-  it('keeps search, language and the avatar on phones and folds notifications into the settings button', () => {
+  it('keeps search, notifications, language and the avatar in the phone row', () => {
     render(<AppHeader />)
 
     expect(screen.getByRole('button', { name: 'search' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'profile' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'language' })).toBeVisible()
-    // Desktop keeps the bell in the header row; phones reach it inside the
-    // settings drawer so the row fits on a 360px screen.
-    expect(notificationsTrigger('max-sm:hidden')).toBeDefined()
-    expect(screen.getByTestId('drawer-notifications')).toHaveTextContent(
-      'notifications'
-    )
+    // The bell is important enough to stay in the row at every width; only the
+    // theme palette collapses into the compact phone button.
+    const bell = screen.getByRole('button', { name: 'notifications' })
+    expect(bell).toBeVisible()
+    expect(bell.className).not.toMatch(/hidden/)
+    // The theme drawer only holds appearance settings now; the bell no longer
+    // hides inside it.
+    expect(screen.getByTestId('sheet')).not.toHaveTextContent('notifications')
     const mobileSettings = screen.getByLabelText('Open theme settings')
     expect(mobileSettings).toHaveClass('sm:hidden')
+  })
+
+  it('opens the notification panel from the single header bell', async () => {
+    const user = userEvent.setup()
+    render(<AppHeader />)
+
+    const bell = screen.getByRole('button', { name: 'notifications' })
+    expect(bell).toHaveAttribute('data-expanded', 'false')
+
+    await user.click(bell)
+
+    await waitFor(() => expect(bell).toHaveAttribute('data-expanded', 'true'))
   })
 
   it('opens the theme drawer from the mobile settings button', async () => {

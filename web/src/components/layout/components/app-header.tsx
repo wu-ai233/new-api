@@ -139,9 +139,9 @@ export function AppHeader({
           {showSearch && (
             <Search className='w-8 flex-none [&>span]:hidden sm:[&>span]:inline' />
           )}
-          {/* Phones get one compact settings button that opens the theme drawer,
-              with notifications one tap away inside it; the desktop bell and
-              palette stay in the row from sm up. */}
+          {/* Phones keep the same bell as the desktop row: announcements are
+              important enough to stay visible instead of living behind the
+              theme palette. */}
           {showConfigDrawer && (
             <ConfigDrawer
               open={settingsOpen}
@@ -159,26 +159,10 @@ export function AppHeader({
                   <Palette className='size-[1.2rem]' aria-hidden='true' />
                 </Button>
               }
-              mobileNotifications={
-                showNotifications ? (
-                  <NotificationPopover
-                    className='sm:hidden'
-                    open={notifications.popoverOpen}
-                    onOpenChange={notifications.setPopoverOpen}
-                    unreadCount={notifications.unreadCount}
-                    activeTab={notifications.activeTab}
-                    onTabChange={notifications.setActiveTab}
-                    notice={notifications.notice}
-                    announcements={notifications.announcements}
-                    loading={notifications.loading}
-                  />
-                ) : null
-              }
             />
           )}
           {showNotifications && (
             <NotificationPopover
-              className={showConfigDrawer ? 'max-sm:hidden' : undefined}
               open={notifications.popoverOpen}
               onOpenChange={notifications.setPopoverOpen}
               unreadCount={notifications.unreadCount}

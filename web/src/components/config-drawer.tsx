@@ -74,8 +74,6 @@ export function ConfigDrawer(
     onOpenChange?: (open: boolean) => void
     /** Compact trigger for phone headers, where the palette button is hidden. */
     mobileTrigger?: ReactNode
-    /** Phone-only action shown inside the drawer header. */
-    mobileNotifications?: ReactNode
   } = {}
 ) {
   const { t } = useTranslation()
@@ -116,14 +114,6 @@ export function ConfigDrawer(
             {t('Adjust the appearance and layout to suit your preferences.')}
           </SheetDescription>
         </SheetHeader>
-        {props.mobileNotifications ? (
-          <div className='flex items-center justify-between gap-2 border-b px-4 py-2 sm:hidden'>
-            <span className='text-muted-foreground text-sm'>
-              {t('Notifications')}
-            </span>
-            {props.mobileNotifications}
-          </div>
-        ) : null}
         <div className={sideDrawerFormClassName()}>
           <ThemeConfig />
           <PresetConfig />

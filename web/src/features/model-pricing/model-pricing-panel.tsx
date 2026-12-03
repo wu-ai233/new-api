@@ -24,6 +24,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { ErrorState } from '@/components/error-state'
 import { LoadingState } from '@/components/loading-state'
 import { Button } from '@/components/ui/button'
+import { getSitePricingCurrency } from '@/features/model-pricing/currency'
 import { DynamicPricingBreakdown } from '@/features/pricing/components/dynamic-pricing-breakdown'
 import { ModelPriceCell } from '@/features/pricing/components/model-price-cell'
 import { isDynamicPricingModel } from '@/features/pricing/lib/dynamic-price'
@@ -38,10 +39,10 @@ import {
   ModelPricingEditorPanel,
   type ModelPricingEditorPanelHandle,
 } from '@/features/system-settings/models/model-pricing-sheet'
-import { getSitePricingCurrency } from '@/features/model-pricing/currency'
-import { formatPricingNumber } from '@/features/system-settings/models/pricing-format'
-import { safeJsonParse } from '@/features/system-settings/utils/json-parser'
 import { ModelUpstreamPricingDialog } from '@/features/system-settings/models/model-upstream-pricing-dialog'
+import { formatPricingNumber } from '@/features/system-settings/models/pricing-format'
+import type { PricingSyncValues } from '@/features/system-settings/types'
+import { safeJsonParse } from '@/features/system-settings/utils/json-parser'
 import { handleServerError } from '@/lib/handle-server-error'
 import { usePricingPreferencesStore } from '@/stores/pricing-preferences-store'
 import { useSystemConfigStore } from '@/stores/system-config-store'
@@ -52,9 +53,7 @@ import {
   useSaveModelPricing,
   type ModelPricingEntry,
 } from './api'
-import {
-  USD_PRICING_CURRENCY,
-} from './currency'
+import { USD_PRICING_CURRENCY } from './currency'
 import {
   applyPriceSyncSelections,
   modelPricingDisplay,
@@ -78,7 +77,8 @@ function importedLaneBaseFromSyncValues(
     if (typeof value === 'string') return formatEditableAmount(value)
     return ''
   }
-  const input = typeof values.model_ratio === 'number' ? values.model_ratio : null
+  const input =
+    typeof values.model_ratio === 'number' ? values.model_ratio : null
   const ratioLane = (field: string): string => {
     const ratio = values[field]
     if (input === null || typeof ratio !== 'number') return ''
@@ -110,6 +110,8 @@ function importedLaneBaseFromSyncValues(
 export function ModelPricingPanel(props: {
   modelName: string
   onDirtyChange?: (dirty: boolean) => void
+  /** Receives the adjusted values for every upstream the dialog is showing. */
+  onPreview?: (sources: Record<string, PricingSyncValues>) => void
 }) {
   const { t } = useTranslation()
   const currencyConfig = useSystemConfigStore((state) => state.config.currency)
@@ -122,7 +124,9 @@ export function ModelPricingPanel(props: {
   const [entry, setEntry] = useState<ModelPricingEntry | null>(null)
   const [resetOpen, setResetOpen] = useState(false)
   const [upstreamOpen, setUpstreamOpen] = useState(false)
-  const [importedBase, setImportedBase] = useState<ImportedLaneBase | null>(null)
+  const [importedBase, setImportedBase] = useState<ImportedLaneBase | null>(
+    null
+  )
   const editor = useRef<ModelPricingEditorPanelHandle>(null)
   const editData = useMemo(() => {
     if (!entry) return null
@@ -381,6 +385,7 @@ export function ModelPricingPanel(props: {
         open={upstreamOpen}
         onOpenChange={setUpstreamOpen}
         modelName={props.modelName}
+        onPreview={props.onPreview}
         onApply={applyUpstream}
       />
     </div>
