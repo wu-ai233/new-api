@@ -42,7 +42,8 @@ type passkeyDomainBegin struct {
 			Challenge string `json:"challenge"`
 			RPID      string `json:"rpId"`
 			RP        struct {
-				ID string `json:"id"`
+				ID   string `json:"id"`
+				Name string `json:"name"`
 			} `json:"rp"`
 		} `json:"publicKey"`
 	} `json:"options"`
@@ -342,6 +343,34 @@ func TestPasskeyDomainRemovalWithoutAffectedCredentialsNeedsNoOverride(t *testin
 	assert.Zero(t, change.UnknownCredentials)
 	assert.False(t, change.ConfirmationRequired)
 	assert.Equal(t, upper, settings.LegacyRPIDs)
+}
+
+func TestPasskeyConfiguredDisplayNameReachesCeremonies(t *testing.T) {
+	_, identity := setupSecurityEnrollmentTest(t)
+	setupPasskeyDomainOptions(t)
+	system_setting.GetPasskeySettings().Origins = "https://example.com"
+	// Persisting the administrator's name through the general settings API only
+	// reaches the flat option map, not the registered config struct. The snapshot
+	// must still resolve it after a periodic option sync overwrites the struct's
+	// display name with the seeded default.
+	common.OptionMapRWMutex.Lock()
+	common.OptionMap = make(map[string]string)
+	common.OptionMapRWMutex.Unlock()
+	require.NoError(t, model.UpdateOption(system_setting.PasskeyDisplayNameOptionKey, "Console Sign-in"))
+	// A later option sync reseeds the registered struct from the built-in
+	// default, overwriting the in-memory name. The snapshot must keep reading the
+	// saved option so the ceremony does not fall back to "an application".
+	system_setting.GetPasskeySettings().RPDisplayName = common.SystemName
+
+	// Registration carries the configured name, which is what the browser
+	// stores and shows when the credential is later used to sign in.
+	proof := issueSecurityEnrollmentProof(t, identity, service.VerificationOperation{Scope: "passkey.register"}, "password")
+	begin := decodePasskeyDomainBegin(t, securityEnrollmentRequest(http.MethodPost, "/api/user/passkey/register/begin", "", proof, identity, PasskeyRegisterBegin))
+	assert.Equal(t, "Console Sign-in", begin.Options.PublicKey.RP.Name)
+
+	// A discoverable login prompt still accepts the domain.
+	login := decodePasskeyDomainBegin(t, passkeyDomainRequest(t, "/api/user/passkey/login/begin", nil, identity, "https://example.com", PasskeyLoginBegin))
+	assert.Equal(t, "example.com", login.Options.PublicKey.RPID)
 }
 
 func TestPasskeySnapshotDoesNotMaterializeDefaults(t *testing.T) {
