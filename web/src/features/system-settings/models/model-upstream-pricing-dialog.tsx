@@ -51,6 +51,7 @@ import { PriceAdjustmentEditor } from './price-adjustment-editor'
 import {
   adjustSyncPrice,
   DEFAULT_PRICE_ADJUSTMENT,
+  getAdjustmentFactor,
   type PriceAdjustment,
 } from './upstream-price-adjustment'
 import {
@@ -70,6 +71,9 @@ type ModelUpstreamPricingDialogProps = {
   onOpenChange: (open: boolean) => void
   modelName: string
   onApply: (values: Record<string, number | string>) => void
+  /** Every dataset the dialog can apply, so the price shown next to the
+   *  trigger before the first fetch matches the dataset that would be used. */
+  onPreview?: (sources: Record<string, PricingSyncValues>) => void
 }
 
 export function ModelUpstreamPricingDialog(
@@ -141,6 +145,24 @@ export function ModelUpstreamPricingDialog(
     () => Object.keys(modelPricing?.upstreams ?? {}),
     [modelPricing]
   )
+  // The rows the dialog currently shows, hand edits and the adjustment
+  // included, so the panel can name the matching dataset before one is picked.
+  const shownSources = useMemo<Record<string, PricingSyncValues>>(() => {
+    if (!modelPricing) return {}
+    const shown: Record<string, PricingSyncValues> = {}
+    for (const item of Object.keys(modelPricing.upstreams)) {
+      const quote = { [item]: modelPricing.upstreams[item] }
+      shown[item] =
+        edits[item] ??
+        adjustedSources(quote, adjustment, {})[item] ??
+        modelPricing.upstreams[item]
+    }
+    return shown
+  }, [modelPricing, adjustment, edits])
+  const onPreview = props.onPreview
+  useEffect(() => {
+    if (modelPricing) onPreview?.(shownSources)
+  }, [modelPricing, shownSources, onPreview])
   const source = channelIdState.selectedSource
   const activeSource =
     source && sources.includes(source) ? source : (sources[0] ?? '')
@@ -255,7 +277,17 @@ export function ModelUpstreamPricingDialog(
                 currency={dialogCurrency}
                 onChange={(next) => {
                   setAdjustment(next)
-                  setEdits(adjustedSources(modelPricing.upstreams, next, edits))
+                  // The rows follow the new pass, so the panel's preview must
+                  // as well; a hand edit keeps its distance from the quote.
+                  const adjusted = adjustedSources(
+                    modelPricing.upstreams,
+                    next,
+                    {}
+                  )
+                  setEdits(
+                    adjustEditedSources(modelPricing.upstreams, edits, next)
+                  )
+                  props.onPreview?.({ ...adjusted })
                 }}
               />
               <div className='flex flex-wrap items-center gap-2'>
@@ -263,7 +295,9 @@ export function ModelUpstreamPricingDialog(
                   variant='ghost'
                   size='sm'
                   disabled={Object.keys(edits).length === 0}
-                  onClick={() => setEdits({})}
+                  onClick={() => {
+                    setEdits({})
+                  }}
                 >
                   {t('Reset prices')}
                 </Button>
@@ -301,9 +335,9 @@ export function ModelUpstreamPricingDialog(
                   <SourcePriceEditor
                     values={values}
                     currency={dialogCurrency}
-                    onChange={(next) =>
-                      setEdits((previous) => ({ ...previous, [item]: next }))
-                    }
+                    onChange={(next) => {
+                      setEdits({ ...edits, [item]: next })
+                    }}
                   />
                 </div>
               )
@@ -315,8 +349,7 @@ export function ModelUpstreamPricingDialog(
   )
 }
 
-/** Applies one adjustment to every source, replacing earlier manual edits so
- *  the result is always the upstream quote adjusted once. */
+/** Applies an adjustment to every source that has no hand edit on top of it. */
 function adjustedSources(
   upstreams: Record<string, PricingSyncValues>,
   adjustment: PriceAdjustment,
@@ -328,6 +361,33 @@ function adjustedSources(
     if (adjusted.values) next[source] = adjusted.values
   }
   return next
+}
+
+/** Carries the rows over to a new adjustment. A hand edit keeps its distance
+ *  from the quote, so a source typed at +2 still reads +2 above the new pass
+ *  instead of being measured against the pass that was active while typing. */
+function adjustEditedSources(
+  upstreams: Record<string, PricingSyncValues>,
+  edits: Record<string, PricingSyncValues>,
+  next: PriceAdjustment
+): Record<string, PricingSyncValues> {
+  const factor = getAdjustmentFactor(next)
+  if (!Number.isFinite(factor) || factor <= 0) return edits
+  const result: Record<string, PricingSyncValues> = {}
+  for (const [source, edit] of Object.entries(edits)) {
+    const quote = upstreams[source]
+    if (!quote) continue
+    const scaled: PricingSyncValues = { ...edit }
+    // Only the two amounts an adjustment rewrites are carried over.
+    for (const field of ['model_price', 'model_ratio'] as const) {
+      const value = edit[field]
+      const origin = quote[field]
+      if (typeof value !== 'number' || typeof origin !== 'number') continue
+      scaled[field] = Math.max(0, value + origin * (factor - 1))
+    }
+    result[source] = scaled
+  }
+  return result
 }
 
 /** Keeps the channel and source choices across openings without leaking them
@@ -475,15 +535,20 @@ function SourceAmountField(props: {
   const factor = props.currency?.exchangeRate ?? 1
   const sourcePrice = props.price / factor
   const [text, setText] = useState(() => formatEditorAmount(sourcePrice))
+  // Rows re-render from their own state, which would otherwise rewrite the box
+  // while an amount is being typed. A draft is kept until the row really moves.
+  const [draft, setDraft] = useState<string | null>(null)
   useEffect(() => {
-    setText(formatEditorAmount(sourcePrice))
-  }, [sourcePrice])
+    if (draft === null) setText(formatEditorAmount(sourcePrice))
+  }, [sourcePrice, draft])
   const commit = () => {
+    setDraft(null)
     const amount = Number(text)
     if (!text.trim() || !Number.isFinite(amount)) {
       setText(formatEditorAmount(sourcePrice))
       return
     }
+    if (amount === sourcePrice) return
     props.onCommit(amount * factor)
   }
   return (
@@ -495,7 +560,10 @@ function SourceAmountField(props: {
           aria-label={`${t('Upstream price')} ${props.label}`}
           data-upstream-field={props.field}
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            setDraft(event.target.value)
+            setText(event.target.value)
+          }}
           onBlur={commit}
           onKeyDown={(event) => {
             if (event.key === 'Enter') commit()

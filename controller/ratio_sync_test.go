@@ -1,9 +1,13 @@
 package controller
 
 import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/setting/billing_setting"
 	"github.com/QuantumNous/new-api/setting/config"
@@ -11,8 +15,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"net/http"
-	"net/http/httptest"
 )
 
 func TestPricingSyncExpressionPriority(t *testing.T) {
@@ -42,6 +44,64 @@ func TestPricingSyncExpressionPriority(t *testing.T) {
 			assert.ElementsMatch(t, tt.wantFields, fields)
 		})
 	}
+}
+
+// A stored channel guards its price routes, so every probe carries the
+// channel's own key instead of asking the upstream anonymously.
+func TestPricingSyncSendsTheChannelKey(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer sk-sync-channel" {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		var data any = map[string]any{"model_ratio": map[string]float64{"keyed-model": 4}}
+		if r.URL.Path == defaultEndpoint {
+			data = []map[string]any{{"model_name": "keyed-model", "model_ratio": 4}}
+		}
+		encoded, err := common.Marshal(map[string]any{"success": true, "data": data})
+		require.NoError(t, err)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(encoded)
+	}))
+	defer server.Close()
+
+	baseURL := server.URL
+	require.NoError(t, model.DB.Create(&model.Channel{
+		Type:    1,
+		Key:     "sk-sync-channel",
+		Status:  common.ChannelStatusEnabled,
+		Name:    "Keyed",
+		Group:   "default",
+		Models:  "keyed-model",
+		BaseURL: &baseURL,
+	}).Error)
+	model.InitChannelCache()
+	var channel model.Channel
+	require.NoError(t, model.DB.Where("name = ?", "Keyed").First(&channel).Error)
+
+	var response struct {
+		Success bool
+		Data    struct {
+			Prices      map[string]struct{ Upstreams map[string]map[string]any }
+			TestResults []dto.TestResult `json:"test_results"`
+		}
+	}
+	body := map[string]any{
+		"include_unchanged": true,
+		"upstreams": []map[string]any{
+			{"id": channel.Id, "name": channel.Name, "base_url": server.URL, "endpoint": ""},
+		},
+	}
+	recorder := modelManagementRequest(t, FetchUpstreamRatios, http.MethodPost, "/api/ratio_sync/fetch", body, &response)
+	require.True(t, response.Success, recorder.Body.String())
+	require.Len(t, response.Data.TestResults, 2)
+	for _, result := range response.Data.TestResults {
+		require.Equal(t, "success", result.Status, result.Error)
+	}
+	name := fmt.Sprintf("%s %s", channel.Name, defaultEndpoint)
+	upstreams := response.Data.Prices["keyed-model"].Upstreams
+	require.Contains(t, upstreams, name, "the keyed route answers the probe")
+	assert.Equal(t, float64(4), upstreams[name]["model_ratio"])
 }
 
 func TestRatioConfigExportsEffectiveExpressions(t *testing.T) {

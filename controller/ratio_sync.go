@@ -192,6 +192,8 @@ func effectivePricingSyncData(data map[string]any) map[string]any {
 			continue
 		}
 		if fixed {
+			// A fixed price bills the whole request, so the billing engine never
+			// reads the per-token rates below it. They are not separate prices.
 			for field := range numericPricingSyncFields {
 				if field != "model_price" {
 					delete(valueMap(result[field]), name)
@@ -356,26 +358,22 @@ func FetchUpstreamRatios(c *gin.Context) {
 				return
 			}
 
-			// OpenRouter requires Bearer token auth
-			if isOpenRouter && chItem.ID != 0 {
-				dbCh, err := model.GetChannelById(chItem.ID, true)
-				if err != nil {
-					ch <- upstreamResult{Name: uniqueName, Err: "failed to get channel key: " + err.Error()}
-					return
+			// A channel that guards its price routes needs the channel key, so
+			// every probe of a stored channel sends it. Presets have no key.
+			if chItem.ID != 0 {
+				if !isModelsDev {
+					dbCh, err := model.GetChannelById(chItem.ID, true)
+					if err != nil {
+						ch <- upstreamResult{Name: uniqueName, Err: "failed to get channel key: " + err.Error()}
+						return
+					}
+					key, _, apiErr := dbCh.GetNextEnabledKey()
+					if apiErr != nil || strings.TrimSpace(key) == "" {
+						ch <- upstreamResult{Name: uniqueName, Err: "no usable API key configured for this channel"}
+						return
+					}
+					httpReq.Header.Set("Authorization", "Bearer "+strings.TrimSpace(key))
 				}
-				key, _, apiErr := dbCh.GetNextEnabledKey()
-				if apiErr != nil {
-					ch <- upstreamResult{Name: uniqueName, Err: "failed to get enabled channel key: " + apiErr.Error()}
-					return
-				}
-				if strings.TrimSpace(key) == "" {
-					ch <- upstreamResult{Name: uniqueName, Err: "no API key configured for this channel"}
-					return
-				}
-				httpReq.Header.Set("Authorization", "Bearer "+strings.TrimSpace(key))
-			} else if isOpenRouter {
-				ch <- upstreamResult{Name: uniqueName, Err: "OpenRouter requires a valid channel with API key"}
-				return
 			}
 
 			// 简单重试：最多 3 次，指数退避

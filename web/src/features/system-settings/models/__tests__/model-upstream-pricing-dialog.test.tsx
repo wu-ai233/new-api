@@ -90,9 +90,7 @@ describe('ModelUpstreamPricingDialog', () => {
     const user = userEvent.setup()
     renderDialog()
 
-    await waitFor(() =>
-      expect(getUpstreamChannels).toHaveBeenCalled()
-    )
+    await waitFor(() => expect(getUpstreamChannels).toHaveBeenCalled())
     await user.click(screen.getByRole('button', { name: 'Fetch' }))
 
     await waitFor(() => expect(fetchUpstreamRatios).toHaveBeenCalled())
@@ -106,9 +104,7 @@ describe('ModelUpstreamPricingDialog', () => {
     await waitFor(() => expect(getUpstreamChannels).toHaveBeenCalled())
     await user.click(screen.getByRole('button', { name: 'Fetch' }))
 
-    expect(
-      await screen.findByText('relay /api/pricing')
-    ).toBeInTheDocument()
+    expect(await screen.findByText('relay /api/pricing')).toBeInTheDocument()
     expect(screen.getByText('relay /api/ratio_config')).toBeInTheDocument()
   })
 
@@ -149,5 +145,34 @@ describe('ModelUpstreamPricingDialog', () => {
         'No upstream route returned pricing for this model.'
       )
     ).toBeInTheDocument()
+  })
+
+  it('applies the exact amount typed into an upstream price field', async () => {
+    const user = userEvent.setup()
+    const { onApply } = renderDialog()
+
+    await waitFor(() => expect(getUpstreamChannels).toHaveBeenCalled())
+    await user.click(screen.getByRole('button', { name: 'Fetch' }))
+    await user.click(
+      screen.getByRole('checkbox', { name: 'relay /api/pricing' })
+    )
+    const input = await screen.findByLabelText('Upstream price Input')
+    // The selected dataset quotes 0.5 per million tokens, shown as its input
+    // price of 1.
+    expect(input).toHaveValue('1')
+
+    // Typing must not lose the prefix: the box shows the typed amount while it
+    // is being entered, because the row keeps its own value as the row's state.
+    await user.clear(input)
+    await user.type(input, '1.5')
+    expect(input).toHaveValue('1.5')
+
+    await user.click(
+      screen.getByRole('button', { name: 'Apply selected pricing' })
+    )
+    expect(onApply).toHaveBeenCalledWith({
+      model_ratio: 1.5,
+      completion_ratio: 2,
+    })
   })
 })

@@ -27,6 +27,15 @@ import { useAuthStore } from '@/stores/auth-store'
 
 import { ModelPricingPanel } from '../model-pricing-panel'
 
+// The dialog's fetch is announced through this spy so the panel gap can be
+// measured independently of the dialog's own behaviour, which the dialog test
+// file covers directly.
+const fetchUpstreamRatios = vi.hoisted(() => vi.fn())
+vi.mock('@/features/system-settings/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/system-settings/api')>()),
+  fetchUpstreamRatios,
+}))
+
 const clients: QueryClient[] = []
 
 const pricingEnvelope = {
@@ -70,6 +79,12 @@ beforeEach(() => {
     }
     return { data: { success: true, data: [] } }
   })
+  fetchUpstreamRatios.mockReset()
+  fetchUpstreamRatios.mockResolvedValue({
+    success: true,
+    message: '',
+    data: { differences: {}, prices: {}, test_results: [] },
+  })
 })
 
 afterEach(() => {
@@ -78,56 +93,34 @@ afterEach(() => {
   localStorage.clear()
 })
 
-function upstreamCard(source: string): HTMLElement {
-  const card = screen.getByText(source).closest('[data-upstream-card]')
-  if (!(card instanceof HTMLElement)) throw new Error(`No card for ${source}`)
-  return card
-}
-
-function renderPanel() {
+function renderPanel(
+  onPreview?: (sources: Record<string, Record<string, number | string>>) => void
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
   clients.push(client)
   return render(
     <QueryClientProvider client={client}>
-      <ModelPricingPanel modelName='deepseek-v4' />
+      <ModelPricingPanel modelName='deepseek-v4' onPreview={onPreview} />
     </QueryClientProvider>
   )
 }
 
 it('writes the chosen upstream dataset into the editor and saves it', async () => {
-  const post = vi.spyOn(api, 'post').mockImplementation(async (url: string) => {
-    if (url === '/api/ratio_sync/channels') {
-      return {
-        data: {
-          success: true,
-          message: '',
-          data: [
-            { id: 7, name: 'relay', base_url: 'https://relay', endpoint: '' },
-          ],
+  fetchUpstreamRatios.mockResolvedValue({
+    success: true,
+    message: '',
+    data: {
+      differences: {},
+      prices: {
+        'deepseek-v4': {
+          current: {},
+          upstreams: { 'relay /api/pricing': { model_price: 3.5 } },
         },
-      }
-    }
-    if (url === '/api/ratio_sync/fetch') {
-      return {
-        data: {
-          success: true,
-          message: '',
-          data: {
-            differences: {},
-            prices: {
-              'deepseek-v4': {
-                current: {},
-                upstreams: { 'relay /api/pricing': { model_price: 3.5 } },
-              },
-            },
-            test_results: [{ name: 'relay /api/pricing', status: 'success' }],
-          },
-        },
-      }
-    }
-    return { data: { success: true, data: {} } }
+      },
+      test_results: [{ name: 'relay /api/pricing', status: 'success' }],
+    },
   })
   const patch = vi
     .spyOn(api, 'patch')
@@ -138,7 +131,11 @@ it('writes the chosen upstream dataset into the editor and saves it', async () =
   await user.click(
     await screen.findByRole('button', { name: 'Fetch upstream pricing' })
   )
-  await user.click(screen.getByRole('button', { name: 'Fetch' }))
+  await user.click(
+    await within(screen.getByRole('dialog')).findByRole('button', {
+      name: 'Fetch',
+    })
+  )
   await screen.findByText('relay /api/pricing')
   await user.click(
     screen.getByRole('button', { name: 'Apply selected pricing' })
@@ -156,38 +153,29 @@ it('writes the chosen upstream dataset into the editor and saves it', async () =
     changes: { pricing: Record<string, unknown> }[]
   }
   expect(payload.changes[0].pricing.ModelPrice).toBe(3.5)
-  expect(post).toHaveBeenCalled()
+  expect(fetchUpstreamRatios).toHaveBeenCalled()
 })
 
 it('keeps an imported upstream ratio editable as a concrete base price', async () => {
-  vi.spyOn(api, 'post').mockImplementation(async (url: string) => {
-    if (url !== '/api/ratio_sync/fetch') {
-      return { data: { success: true, data: {} } }
-    }
-    return {
-      data: {
-        success: true,
-        message: '',
-        data: {
-          differences: {},
-          prices: {
-            'deepseek-v4': {
-              current: {},
-              upstreams: {
-                'relay /api/ratio_config': {
-                  model_ratio: 1.5,
-                  completion_ratio: 2,
-                  cache_ratio: 0.5,
-                },
-              },
+  fetchUpstreamRatios.mockResolvedValue({
+    success: true,
+    message: '',
+    data: {
+      differences: {},
+      prices: {
+        'deepseek-v4': {
+          current: {},
+          upstreams: {
+            'relay /api/ratio_config': {
+              model_ratio: 1.5,
+              completion_ratio: 2,
+              cache_ratio: 0.5,
             },
           },
-          test_results: [
-            { name: 'relay /api/ratio_config', status: 'success' },
-          ],
         },
       },
-    }
+      test_results: [{ name: 'relay /api/ratio_config', status: 'success' }],
+    },
   })
   const patch = vi
     .spyOn(api, 'patch')
@@ -198,7 +186,11 @@ it('keeps an imported upstream ratio editable as a concrete base price', async (
   await user.click(
     await screen.findByRole('button', { name: 'Fetch upstream pricing' })
   )
-  await user.click(screen.getByRole('button', { name: 'Fetch' }))
+  await user.click(
+    await within(screen.getByRole('dialog')).findByRole('button', {
+      name: 'Fetch',
+    })
+  )
   await screen.findByText('relay /api/ratio_config')
   await user.click(
     screen.getByRole('button', { name: 'Apply selected pricing' })
@@ -225,85 +217,51 @@ it('keeps an imported upstream ratio editable as a concrete base price', async (
   expect(payload.changes[0].pricing.ModelRatio).toBeCloseTo(1.125)
 })
 
-it('applies an editable multiplier to imported prices and keeps manual edits', async () => {
-  vi.spyOn(api, 'post').mockImplementation(async (url: string) => {
-    if (url !== '/api/ratio_sync/fetch') {
-      return { data: { success: true, data: {} } }
-    }
-    return {
-      data: {
-        success: true,
-        message: '',
-        data: {
-          differences: {},
-          prices: {
-            'deepseek-v4': {
-              current: {},
-              upstreams: {
-                'relay /api/ratio_config': {
-                  model_ratio: 1.5,
-                  completion_ratio: 2,
-                },
-                'relay /api/pricing': { model_price: 3.5 },
-              },
-            },
+it('hands the upstream dialog rows to the panel before a source is picked', async () => {
+  fetchUpstreamRatios.mockResolvedValue({
+    success: true,
+    message: '',
+    data: {
+      differences: {},
+      prices: {
+        'deepseek-v4': {
+          current: {},
+          upstreams: {
+            'relay /api/ratio_config': { model_ratio: 4, completion_ratio: 2 },
+            'relay /api/pricing': { model_price: 3.5 },
           },
-          test_results: [
-            { name: 'relay /api/ratio_config', status: 'success' },
-            { name: 'relay /api/pricing', status: 'success' },
-          ],
         },
       },
-    }
+      test_results: [
+        { name: 'relay /api/ratio_config', status: 'success' },
+        { name: 'relay /api/pricing', status: 'success' },
+      ],
+    },
   })
-  const patch = vi
-    .spyOn(api, 'patch')
-    .mockResolvedValue({ data: { success: true } })
   const user = userEvent.setup()
-  renderPanel()
+  let preview: Record<string, Record<string, number | string>> = {}
+  renderPanel((sources) => {
+    preview = sources
+  })
 
   await user.click(
     await screen.findByRole('button', { name: 'Fetch upstream pricing' })
   )
-  await user.click(screen.getByRole('button', { name: 'Fetch' }))
-  await screen.findByText('relay /api/pricing')
-
-  // Every price starts at the upstream quote, which matches the default
-  // multiplier of 1 for a site without its own pricing currency.
-  expect(screen.getByText('Per-request')).toBeVisible()
-  const multiplier = screen.getByLabelText('Multiplier')
-  await user.clear(multiplier)
-  await user.type(multiplier, '2')
   await user.click(
-    screen.getByRole('button', { name: 'Apply multiplier (× 2)' })
-  )
-
-  // A hand-edited amount survives a later multiplier pass, while untouched
-  // sources still follow the multiplier.
-  const input = screen.getByLabelText('Upstream price Input')
-  await user.clear(input)
-  await user.type(input, '5{Enter}')
-  await user.clear(multiplier)
-  await user.type(multiplier, '3')
-  await user.click(
-    screen.getByRole('button', { name: 'Apply multiplier (× 3)' })
-  )
-  // The fixed price keeps its hand edit of 5 and only follows the last
-  // multiplier pass, so it ends at 5 x 2 x 3 divided by the 3x correction.
-  expect(upstreamCard('relay /api/pricing')).toHaveTextContent('$10.5')
-  await user.click(
-    within(screen.getByRole('dialog')).getByRole('button', {
-      name: 'Apply selected pricing',
+    await within(screen.getByRole('dialog')).findByRole('button', {
+      name: 'Fetch',
     })
   )
-
+  // The dialog opens on the site's default 1% pass, so the quote is reported
+  // with that adjustment already applied.
+  await waitFor(() =>
+    expect(preview['relay /api/pricing']).toEqual({ model_price: 3.535 })
+  )
+  expect(preview['relay /api/ratio_config']).toEqual({
+    model_ratio: 4.04,
+    completion_ratio: 2,
+  })
   expect(
-    await screen.findByRole('textbox', { name: 'Input price' })
-  ).toHaveValue('4.5')
-  await user.click(screen.getByRole('button', { name: 'Save model prices' }))
-  await waitFor(() => expect(patch).toHaveBeenCalled())
-  const payload = patch.mock.calls[0][1] as {
-    changes: { pricing: Record<string, unknown> }[]
-  }
-  expect(payload.changes[0].pricing.ModelRatio).toBeCloseTo(4.5)
+    screen.getByRole('button', { name: 'Apply selected pricing' })
+  ).toBeVisible()
 })
