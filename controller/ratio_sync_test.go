@@ -49,9 +49,10 @@ func TestPricingSyncExpressionPriority(t *testing.T) {
 	}
 }
 
-// A stored channel guards its price routes, so every probe carries the
-// channel's own key instead of asking the upstream anonymously.
-func TestPricingSyncSendsTheChannelKey(t *testing.T) {
+// A probe of a stored channel reads that channel's key, so tests that list a
+// channel id need a database holding it and must not touch the shared one.
+func usePricingSyncChannels(t *testing.T) *gorm.DB {
+	t.Helper()
 	db, err := gorm.Open(
 		sqlite.Open(":memory:"),
 		&gorm.Config{NamingStrategy: schema.NamingStrategy{TablePrefix: "ratio_sync_test_"}},
@@ -66,7 +67,14 @@ func TestPricingSyncSendsTheChannelKey(t *testing.T) {
 		model.DB = previousDB
 		require.NoError(t, sqlDB.Close())
 	})
-	require.NoError(t, db.AutoMigrate(&model.Channel{}, &model.Ability{}))
+	require.NoError(t, db.AutoMigrate(&model.Channel{}))
+	return db
+}
+
+// A stored channel guards its price routes, so every probe carries the
+// channel's own key instead of asking the upstream anonymously.
+func TestPricingSyncSendsTheChannelKey(t *testing.T) {
+	usePricingSyncChannels(t)
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer sk-sync-channel" {
@@ -146,6 +154,21 @@ func TestRatioConfigExportsEffectiveExpressions(t *testing.T) {
 }
 
 func TestPricingSyncCompleteSourcesAndArrayFormats(t *testing.T) {
+	// Channels 1 and 2 are stored, so their probes read a channel key.
+	db := usePricingSyncChannels(t)
+	baseURL := "https://relay.invalid"
+	for _, channel := range []model.Channel{
+		{Id: 1, Name: "Expressions", Key: "sk-one"},
+		{Id: 2, Name: "Legacy", Key: "sk-two"},
+	} {
+		channel.Type = 1
+		channel.Status = common.ChannelStatusEnabled
+		channel.Group = "default"
+		channel.Models = "sync-token"
+		channel.BaseURL = &baseURL
+		require.NoError(t, db.Create(&channel).Error)
+	}
+
 	before := config.GlobalConfig.ExportAllConfigs()
 	oldRatios, oldCompletion := ratio_setting.ModelRatio2JSONString(), ratio_setting.CompletionRatio2JSONString()
 	t.Cleanup(func() {
@@ -156,7 +179,7 @@ func TestPricingSyncCompleteSourcesAndArrayFormats(t *testing.T) {
 	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(`{"sync-token":1}`))
 	require.NoError(t, ratio_setting.UpdateCompletionRatioByJSONString(`{"sync-token":2}`))
 	expression := `len <= 200000 ? tier("short", p * 2 + c * 8 + cr * 0) : tier("long", p * 4 + c * 12)`
-	expressions, err := common.Marshal(map[string]string{"sync-already": expression})
+	expressions, err = common.Marshal(map[string]string{"sync-already": expression})
 	require.NoError(t, err)
 	config.UpdateConfigFromMap(config.GlobalConfig.Get("billing_setting"), map[string]string{"billing_mode": `{"sync-already":"tiered_expr"}`, "billing_expr": string(expressions)})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -232,21 +255,7 @@ func TestPricingSyncCompleteSourcesAndArrayFormats(t *testing.T) {
 // administrator picking one model sees each dataset the upstream serves.
 func TestPricingSyncUnpinnedUpstreamTriesEveryRoute(t *testing.T) {
 	// A stored channel id sends the channel's key, so this test owns a database.
-	db, err := gorm.Open(
-		sqlite.Open(":memory:"),
-		&gorm.Config{NamingStrategy: schema.NamingStrategy{TablePrefix: "ratio_sync_test_"}},
-	)
-	require.NoError(t, err)
-	sqlDB, err := db.DB()
-	require.NoError(t, err)
-	sqlDB.SetMaxOpenConns(1)
-	previousDB := model.DB
-	model.DB = db
-	t.Cleanup(func() {
-		model.DB = previousDB
-		require.NoError(t, sqlDB.Close())
-	})
-	require.NoError(t, db.AutoMigrate(&model.Channel{}))
+	db := usePricingSyncChannels(t)
 	baseURL := "https://relay.invalid"
 	require.NoError(t, db.Create(&model.Channel{
 		Id:      3,
