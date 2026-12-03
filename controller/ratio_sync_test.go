@@ -231,6 +231,34 @@ func TestPricingSyncCompleteSourcesAndArrayFormats(t *testing.T) {
 // An upstream with no pinned endpoint is probed on every price route, so an
 // administrator picking one model sees each dataset the upstream serves.
 func TestPricingSyncUnpinnedUpstreamTriesEveryRoute(t *testing.T) {
+	// A stored channel id sends the channel's key, so this test owns a database.
+	db, err := gorm.Open(
+		sqlite.Open(":memory:"),
+		&gorm.Config{NamingStrategy: schema.NamingStrategy{TablePrefix: "ratio_sync_test_"}},
+	)
+	require.NoError(t, err)
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	sqlDB.SetMaxOpenConns(1)
+	previousDB := model.DB
+	model.DB = db
+	t.Cleanup(func() {
+		model.DB = previousDB
+		require.NoError(t, sqlDB.Close())
+	})
+	require.NoError(t, db.AutoMigrate(&model.Channel{}))
+	baseURL := "https://relay.invalid"
+	require.NoError(t, db.Create(&model.Channel{
+		Id:      3,
+		Type:    1,
+		Key:     "sk-probe",
+		Status:  common.ChannelStatusEnabled,
+		Name:    "Relay",
+		Group:   "default",
+		Models:  "probe-model",
+		BaseURL: &baseURL,
+	}).Error)
+
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var data any
 		switch r.URL.Path {
