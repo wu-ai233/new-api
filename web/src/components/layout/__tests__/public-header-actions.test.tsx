@@ -71,8 +71,11 @@ vi.mock('@/hooks/use-system-config', () => ({
   }),
 }))
 
+// Signing in is what makes the header render an avatar, so the test flips it.
+const authState = vi.hoisted(() => ({ user: null as { id: number } | null }))
+
 vi.mock('@/stores/auth-store', () => ({
-  useAuthStore: () => ({ auth: { user: null } }),
+  useAuthStore: () => ({ auth: { user: authState.user } }),
 }))
 
 vi.mock('@tanstack/react-router', () => ({
@@ -96,6 +99,27 @@ describe('public header mobile actions', () => {
     expect(actions).toHaveTextContent('language')
     expect(actions).toHaveTextContent('theme')
     expect(actions).toHaveTextContent('notifications')
+  })
+
+  it('keeps the avatar out of the desktop row twice by hiding the mobile row on lg', () => {
+    authState.user = { id: 1 }
+    try {
+      render(<PublicHeader />)
+
+      const avatars = screen.getAllByRole('button', { name: 'profile' })
+      expect(avatars).toHaveLength(2)
+      // The mobile cluster of compact actions is hidden from lg up, so a
+      // desktop view shows exactly one avatar even though both are mounted.
+      const mobileCluster = mobileActions().querySelector('.lg\\:hidden')
+      expect(mobileCluster).not.toBeNull()
+      expect((mobileCluster as HTMLElement).className).toContain('lg:hidden')
+      const avatarsInHiddenCluster = avatars.filter((avatar) =>
+        (mobileCluster as HTMLElement).contains(avatar)
+      )
+      expect(avatarsInHiddenCluster).toHaveLength(1)
+    } finally {
+      authState.user = null
+    }
   })
 
   it('honours the switches that hide each public header action', () => {

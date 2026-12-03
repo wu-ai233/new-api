@@ -281,30 +281,18 @@ export function PublicHeader(props: PublicHeaderProps) {
                 )
               })}
 
-              {(showLanguageSwitcher || showThemeSwitch) && (
+              {(showLanguageSwitcher ||
+                showThemeSwitch ||
+                showNotifications) && (
                 <div className='bg-border/40 mx-2 h-4 w-px' />
               )}
 
               {showLanguageSwitcher && <LanguageSwitcher />}
               {showThemeSwitch && <ThemeSwitch />}
-
-              {showAuthButtons && (
-                <>
-                  <div className='bg-border/40 mx-1 h-4 w-px' />
-                  {authContent}
-                </>
-              )}
-            </div>
-
-            {/* Compact actions + hamburger. The bell stays visible at every
-                width here, so it is the only notification trigger on the page. */}
-            <div className='flex shrink-0 items-center gap-1 sm:gap-2'>
-              <div className='flex items-center gap-1 sm:gap-2 lg:hidden'>
-                {showLanguageSwitcher && <LanguageSwitcher />}
-                {showThemeSwitch && <ThemeSwitch />}
-              </div>
               {showNotifications && (
                 <NotificationPopover
+                  triggerId='desktop'
+                  activeTriggerId={notifications.activeTriggerId}
                   open={notifications.popoverOpen}
                   onOpenChange={notifications.setPopoverOpen}
                   unreadCount={notifications.unreadCount}
@@ -315,9 +303,39 @@ export function PublicHeader(props: PublicHeaderProps) {
                   loading={notifications.loading}
                 />
               )}
-              {showAuthButtons && !loading && isAuthenticated && (
-                <ProfileDropdown />
+
+              {showAuthButtons && (
+                <>
+                  <div className='bg-border/40 mx-1 h-4 w-px' />
+                  {authContent}
+                </>
               )}
+            </div>
+
+            {/* Mobile: compact actions + hamburger. The bell is the one action
+                that also stays in the desktop row, so it is rendered once. */}
+            <div className='flex shrink-0 items-center gap-1 sm:gap-2'>
+              <div className='flex items-center gap-1 sm:gap-2 lg:hidden'>
+                {showLanguageSwitcher && <LanguageSwitcher />}
+                {showThemeSwitch && <ThemeSwitch />}
+                {showNotifications && (
+                  <NotificationPopover
+                    triggerId='mobile'
+                    activeTriggerId={notifications.activeTriggerId}
+                    open={notifications.popoverOpen}
+                    onOpenChange={notifications.setPopoverOpen}
+                    unreadCount={notifications.unreadCount}
+                    activeTab={notifications.activeTab}
+                    onTabChange={notifications.setActiveTab}
+                    notice={notifications.notice}
+                    announcements={notifications.announcements}
+                    loading={notifications.loading}
+                  />
+                )}
+                {showAuthButtons && !loading && isAuthenticated && (
+                  <ProfileDropdown />
+                )}
+              </div>
               <Button
                 type='button'
                 variant='ghost'

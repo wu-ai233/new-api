@@ -65,6 +65,9 @@ function getAnnouncementKey(item: Record<string, unknown>): string {
  */
 export function useNotifications() {
   const [popoverOpen, setPopoverOpen] = useState(false)
+  // A header may render one bell per breakpoint. Only the bell that opened the
+  // panel renders it, so the two never stack on top of each other.
+  const [activeTriggerId, setActiveTriggerId] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<'notice' | 'announcements'>(
     'notice'
   )
@@ -148,13 +151,15 @@ export function useNotifications() {
     setPopoverOpen(true)
   }
 
-  const handlePopoverOpenChange = (open: boolean) => {
+  const handlePopoverOpenChange = (open: boolean, triggerId?: string) => {
     if (open) {
+      setActiveTriggerId(triggerId ?? null)
       handleOpenPopover(activeTab)
       return
     }
 
     setPopoverOpen(false)
+    setActiveTriggerId(null)
   }
 
   // Handle tab change - mark announcements as read when switching to that tab
@@ -179,13 +184,17 @@ export function useNotifications() {
 
     // Popover state
     popoverOpen,
+    activeTriggerId,
     setPopoverOpen: handlePopoverOpenChange,
     activeTab,
     setActiveTab: handleTabChange,
 
     // Actions
     openPopover: handleOpenPopover,
-    closePopover: () => setPopoverOpen(false),
+    closePopover: () => {
+      setPopoverOpen(false)
+      setActiveTriggerId(null)
+    },
     refetchNotice,
   }
 }

@@ -52,15 +52,14 @@ interface AnnouncementItem {
   publishDate?: string | Date
 }
 
-interface NotificationBellButtonProps {
-  unreadCount: number
-  className?: string
-}
-
 interface NotificationPopoverProps {
+  /** Identifies this bell when a page renders one per breakpoint. */
+  triggerId?: string
+  /** The bell that opened the panel; other bells stay closed. */
+  activeTriggerId?: string | null
   /** Whether the panel is open; the page owns this so it can reset on logout. */
   open: boolean
-  onOpenChange: (open: boolean) => void
+  onOpenChange: (open: boolean, triggerId?: string) => void
   unreadCount: number
   activeTab: 'notice' | 'announcements'
   onTabChange: (tab: 'notice' | 'announcements') => void
@@ -293,47 +292,46 @@ function AnnouncementsContent({
   )
 }
 
-/** Bell button shared by every header. */
-function NotificationBell(props: NotificationBellButtonProps) {
-  const { t } = useTranslation()
-  return (
-    <Button
-      variant='ghost'
-      size='icon'
-      className={cn('relative size-9', props.className)}
-      aria-label={t('Notifications')}
-    >
-      <Bell className='size-[1.2rem]' />
-      {props.unreadCount > 0 ? (
-        <Badge
-          variant='destructive'
-          className='absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center px-1 text-[10px] font-semibold tabular-nums'
-        >
-          {props.unreadCount > 99 ? '99+' : props.unreadCount}
-        </Badge>
-      ) : null}
-    </Button>
-  )
-}
-
 /**
  * Notification popover with Notice and Announcements tabs, opened straight
  * from its own bell.
  */
 export function NotificationPopover(props: NotificationPopoverProps) {
   const { t } = useTranslation()
+  // A page with one bell per breakpoint shares one open state; only the bell
+  // that opened it may render the panel.
+  const isOwner =
+    props.open &&
+    (props.triggerId === undefined ||
+      props.activeTriggerId == null ||
+      props.activeTriggerId === props.triggerId)
   return (
-    <Popover open={props.open} onOpenChange={props.onOpenChange}>
+    <Popover
+      open={isOwner}
+      onOpenChange={(open) => props.onOpenChange(open, props.triggerId)}
+    >
       <PopoverTrigger
         render={
-          <NotificationBell
-            unreadCount={props.unreadCount}
-            className={props.className}
+          <Button
+            variant='ghost'
+            size='icon'
+            className={cn('relative size-9', props.className)}
+            aria-label={t('Notifications')}
           />
         }
-      />
+      >
+        <Bell className='size-[1.2rem]' />
+        {props.unreadCount > 0 ? (
+          <Badge
+            variant='destructive'
+            className='absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center px-1 text-[10px] font-semibold tabular-nums'
+          >
+            {props.unreadCount > 99 ? '99+' : props.unreadCount}
+          </Badge>
+        ) : null}
+      </PopoverTrigger>
 
-      {props.open ? (
+      {isOwner ? (
         <PopoverContent
           align='end'
           sideOffset={8}
@@ -379,7 +377,10 @@ export function NotificationPopover(props: NotificationPopoverProps) {
           </Tabs>
 
           <div className='flex justify-end'>
-            <Button size='sm' onClick={() => props.onOpenChange(false)}>
+            <Button
+              size='sm'
+              onClick={() => props.onOpenChange(false, props.triggerId)}
+            >
               {t('Close')}
             </Button>
           </div>
