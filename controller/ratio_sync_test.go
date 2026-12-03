@@ -13,8 +13,11 @@ import (
 	"github.com/QuantumNous/new-api/setting/config"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
+	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
+	"gorm.io/gorm/schema"
 )
 
 func TestPricingSyncExpressionPriority(t *testing.T) {
@@ -49,6 +52,22 @@ func TestPricingSyncExpressionPriority(t *testing.T) {
 // A stored channel guards its price routes, so every probe carries the
 // channel's own key instead of asking the upstream anonymously.
 func TestPricingSyncSendsTheChannelKey(t *testing.T) {
+	db, err := gorm.Open(
+		sqlite.Open(":memory:"),
+		&gorm.Config{NamingStrategy: schema.NamingStrategy{TablePrefix: "ratio_sync_test_"}},
+	)
+	require.NoError(t, err)
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	sqlDB.SetMaxOpenConns(1)
+	previousDB := model.DB
+	model.DB = db
+	t.Cleanup(func() {
+		model.DB = previousDB
+		require.NoError(t, sqlDB.Close())
+	})
+	require.NoError(t, db.AutoMigrate(&model.Channel{}, &model.Ability{}))
+
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer sk-sync-channel" {
 			w.WriteHeader(http.StatusForbidden)
@@ -75,7 +94,6 @@ func TestPricingSyncSendsTheChannelKey(t *testing.T) {
 		Models:  "keyed-model",
 		BaseURL: &baseURL,
 	}).Error)
-	model.InitChannelCache()
 	var channel model.Channel
 	require.NoError(t, model.DB.Where("name = ?", "Keyed").First(&channel).Error)
 
