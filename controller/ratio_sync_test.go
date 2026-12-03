@@ -116,7 +116,7 @@ func TestPricingSyncSendsTheChannelKey(t *testing.T) {
 	for _, result := range response.Data.TestResults {
 		require.Equal(t, "success", result.Status, result.Error)
 	}
-	name := fmt.Sprintf("%s %s", channel.Name, defaultEndpoint)
+	name := fmt.Sprintf("%s(%d) %s", channel.Name, channel.Id, defaultEndpoint)
 	upstreams := response.Data.Prices["keyed-model"].Upstreams
 	require.Contains(t, upstreams, name, "the keyed route answers the probe")
 	assert.Equal(t, float64(4), upstreams[name]["model_ratio"])
