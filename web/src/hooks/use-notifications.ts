@@ -19,10 +19,15 @@ For commercial licensing, please contact support@quantumnous.com
 import { useQuery } from '@tanstack/react-query'
 import { useState, useMemo } from 'react'
 
-import { useStatus } from '@/hooks/use-status'
 import { getNotice } from '@/lib/api'
 import { requireServerSuccess } from '@/lib/server-error-message'
+import { statusQueryOptions } from '@/lib/status-query'
 import { useNotificationStore } from '@/stores/notification-store'
+
+// New notices and announcements arrive without a push channel, so the bell
+// polls while the page is open. Without this the badge stayed empty until the
+// next reload, even when an administrator had just published a notification.
+const NOTICE_REFRESH_INTERVAL_MS = 60 * 1000
 
 function hashString(input: string): string {
   let hash = 0
@@ -81,10 +86,16 @@ export function useNotifications() {
     queryKey: ['notice'],
     queryFn: async () => requireServerSuccess(await getNotice()),
     staleTime: 1000 * 60 * 5, // 5 minutes
+    refetchInterval: NOTICE_REFRESH_INTERVAL_MS,
+    refetchIntervalInBackground: false,
   })
 
   // Fetch Announcements from status
-  const { status, loading: statusLoading } = useStatus()
+  const { data: status, isLoading: statusLoading } = useQuery({
+    ...statusQueryOptions,
+    refetchInterval: NOTICE_REFRESH_INTERVAL_MS,
+    refetchIntervalInBackground: false,
+  })
   const announcementsEnabled = status?.announcements_enabled ?? false
   const announcements = useMemo<Record<string, unknown>[]>(() => {
     if (!announcementsEnabled) return []
@@ -97,9 +108,9 @@ export function useNotifications() {
   // Notification store
   const {
     lastReadNotice,
+    readAnnouncementKeys,
     markNoticeRead,
     markAnnouncementsRead,
-    isAnnouncementRead,
   } = useNotificationStore()
 
   // Extract notice content
@@ -112,11 +123,9 @@ export function useNotifications() {
     const noticeUnread =
       noticeContent && noticeContent !== lastReadNotice ? 1 : 0
 
+    const readKeys = new Set(readAnnouncementKeys)
     const announcementsUnread = announcements.filter(
-      (item: Record<string, unknown>) => {
-        const key = getAnnouncementKey(item)
-        return !isAnnouncementRead(key)
-      }
+      (item: Record<string, unknown>) => !readKeys.has(getAnnouncementKey(item))
     ).length
 
     return {
@@ -124,7 +133,12 @@ export function useNotifications() {
       announcements: announcementsUnread,
       total: noticeUnread + announcementsUnread,
     }
-  }, [noticeContent, lastReadNotice, announcements, isAnnouncementRead])
+  }, [
+    noticeContent,
+    lastReadNotice,
+    announcements,
+    readAnnouncementKeys,
+  ])
 
   const markAnnouncementsAsRead = () => {
     if (announcements.length > 0) {
