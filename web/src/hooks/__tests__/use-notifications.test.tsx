@@ -23,20 +23,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useNotificationStore } from '@/stores/notification-store'
 
+import { useNotifications } from '../use-notifications'
+
 const api = vi.hoisted(() => ({
-  get: vi.fn(),
+  getStatus: vi.fn(),
+  getNotice: vi.fn(),
 }))
 
 vi.mock('@/lib/api', () => ({
-  api,
-  getNotice: async () =>
-    (await api.get('/api/notice')) as {
-      success: boolean
-      data?: string
-    },
+  getStatus: api.getStatus,
+  getNotice: api.getNotice,
 }))
 
-import { useNotifications } from '../use-notifications'
+type Announcement = Record<string, unknown>
 
 function wrapper(queryClient: QueryClient) {
   return function QueryWrapper(props: { children: ReactNode }) {
@@ -48,11 +47,15 @@ function wrapper(queryClient: QueryClient) {
   }
 }
 
-function statusWith(announcements: Array<Record<string, unknown>>) {
-  return {
-    success: true,
-    data: { announcements_enabled: true, announcements },
-  }
+function serveStatus(announcements: Announcement[]) {
+  api.getStatus.mockResolvedValue({
+    announcements_enabled: true,
+    announcements,
+  })
+}
+
+function serveEmptyNotice() {
+  api.getNotice.mockResolvedValue({ success: true, data: '' })
 }
 
 let queryClient: QueryClient
@@ -66,16 +69,10 @@ beforeEach(() => {
     readAnnouncementKeys: [],
     closedUntilDate: null,
   })
-  api.get.mockReset()
-  api.get.mockImplementation(async (url: string) => {
-    if (url === '/api/notice') {
-      return { data: { success: true, data: '' } }
-    }
-    if (url === '/api/status') {
-      return { data: statusWith([]) }
-    }
-    throw new Error(`Unexpected GET ${url}`)
-  })
+  api.getStatus.mockReset()
+  api.getNotice.mockReset()
+  serveEmptyNotice()
+  serveStatus([])
 })
 
 afterEach(() => {
@@ -99,23 +96,15 @@ describe('useNotifications', () => {
     await waitFor(() => expect(result.current.loading).toBe(false))
     expect(result.current.unreadCount).toBe(0)
 
-    // An administrator publishes a new announcement while the user stays put.
-    api.get.mockImplementation(async (url: string) => {
-      if (url === '/api/notice') {
-        return { data: { success: true, data: '' } }
-      }
-      expect(url).toBe('/api/status')
-      return {
-        data: statusWith([
-          {
-            id: 1,
-            content: 'Scheduled maintenance tonight',
-            publishDate: '2026-12-03T00:00:00Z',
-            type: 'default',
-          },
-        ]),
-      }
-    })
+    // An administrator publishes an announcement while the user stays put.
+    serveStatus([
+      {
+        id: 1,
+        content: 'Scheduled maintenance tonight',
+        publishDate: '2026-12-03T00:00:00Z',
+        type: 'default',
+      },
+    ])
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60 * 1000 + 1)
@@ -125,22 +114,14 @@ describe('useNotifications', () => {
   })
 
   it('clears the announcement badge once it is marked read', async () => {
-    api.get.mockImplementation(async (url: string) => {
-      if (url === '/api/notice') {
-        return { data: { success: true, data: '' } }
-      }
-      expect(url).toBe('/api/status')
-      return {
-        data: statusWith([
-          {
-            id: 7,
-            content: 'New pricing is live',
-            publishDate: '2026-12-03T00:00:00Z',
-            type: 'success',
-          },
-        ]),
-      }
-    })
+    serveStatus([
+      {
+        id: 7,
+        content: 'New pricing is live',
+        publishDate: '2026-12-03T00:00:00Z',
+        type: 'success',
+      },
+    ])
     const { result } = renderHook(() => useNotifications(), {
       wrapper: wrapper(queryClient),
     })
