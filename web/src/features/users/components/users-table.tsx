@@ -256,6 +256,7 @@ export function UsersTable() {
               }
             }),
             singleSelect: true,
+            translateOptionLabels: false,
           },
         ],
       }}
